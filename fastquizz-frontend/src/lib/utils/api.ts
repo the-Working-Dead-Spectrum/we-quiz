@@ -32,6 +32,7 @@ async function fetchJson<T>(endpoint: string, options: FetchOptions = {}): Promi
   const response = await fetch(url.toString(), {
     ...init,
     headers: defaultHeaders,
+    credentials: 'include',
   });
 
   if (!response.ok) {
@@ -125,7 +126,7 @@ export const api = {
       const token = localStorage.getItem('auth_token');
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const response = await fetch(url.toString(), { method: 'POST', headers, body: form });
+      const response = await fetch(url.toString(), { method: 'POST', headers, body: form, credentials: 'include' });
       if (!response.ok) {
         const err = await response.json().catch(() => ({ message: 'Erreur d\'import' }));
         throw new Error(err.message || `HTTP ${response.status}`);
