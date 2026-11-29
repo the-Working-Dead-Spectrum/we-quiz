@@ -11,6 +11,6 @@ import { PrismaModule } from '../../prisma/prisma.module';
   imports: [RedisModule, PrismaModule],
   providers: [GameGateway, GameService, RoomService, GameIdentifierService],
   controllers: [GameController],
-  exports: [GameGateway, GameService, RoomService],
+  exports: [GameGateway, GameService, RoomService, GameIdentifierService],
 })
 export class GameModule {}
