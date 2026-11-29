@@ -32,6 +32,18 @@ export function resolveApiBase(backend: URL | null): string {
   return backend ? `${backend.origin}/api` : '/api';
 }
 
+/**
+ * Override for production: if PUBLIC_BACKEND_URL is not set but we're on a we-quiz domain,
+ * default to the production backend to avoid same-origin proxy issues with file uploads.
+ */
+function getProductionBackendFallback(): string | null {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host.includes('we-quiz.onrender.com') || host.includes('we-quiz')) {
+    return 'https://we-quiz-back.onrender.com';
+  }
+  return null;
+}
+
 /** Game WebSocket URL (ADR 0001 §1): the gateway listens on path `/game` of the backend host. */
 export function resolveGameSocketUrl(backend: URL | null, location: LocationLike): string {
   if (backend) {
@@ -44,7 +56,9 @@ export function resolveGameSocketUrl(backend: URL | null, location: LocationLike
 }
 
 export function getApiBase(): string {
-  return resolveApiBase(parseBackendUrl(env.PUBLIC_BACKEND_URL));
+  const backend = parseBackendUrl(env.PUBLIC_BACKEND_URL);
+  const fallback = getProductionBackendFallback();
+  return resolveApiBase(backend || (fallback ? new URL(fallback) : null));
 }
 
 export function getBackendSocketUrl(): string {

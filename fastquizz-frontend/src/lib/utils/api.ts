@@ -120,7 +120,7 @@ export const api = {
       if (meta.description) form.append('description', meta.description);
       if (meta.isPublic) form.append('isPublic', 'true');
 
-      const url = new URL(`${getApiBase()}/quizzes/import/preview`, window.location.origin);
+      const url = new URL(`${getApiBase()}/quizzes/import/preview`);
       const headers: Record<string, string> = {};
       const token = localStorage.getItem('auth_token');
       if (token) headers['Authorization'] = `Bearer ${token}`;
