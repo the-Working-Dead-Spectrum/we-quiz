@@ -35,7 +35,26 @@
   let copied = false;
   let localAnswers: Record<string, string> = {};
   let correctionMap: Record<string, boolean> = {};
-  let notEnoughPlayers = false;
+  let validationFocusIdx = 0;
+  let inputRefs: HTMLInputElement[] = [];
+
+  function focusNextEmpty(currentIdx: number) {
+    // focus the next empty input after current
+    const cats = $pbCategories;
+    for (let j = currentIdx + 1; j < cats.length; j++) {
+      if (!localAnswers[cats[j]]) {
+        const el = document.getElementById(`cat-${cats[j]}`) as HTMLInputElement | null;
+        el?.focus();
+        return;
+      }
+    }
+  }
+
+  function handleStop() {
+    // Client-side feedback only; server ends round at timer expiry.
+    // Submit whatever is filled so far.
+    submitAnswers();
+  }
 
   onMount(() => {
     pin = $page.params.pin;
@@ -137,6 +156,15 @@
                 <div class="rounded-xl bg-gray-50 p-2"><p class="text-gray-400">Joueurs max</p><p class="font-semibold">{ $pbSettings.maxPlayers}</p></div>
                 <div class="rounded-xl bg-gray-50 p-2"><p class="text-gray-400">Catégories</p><p class="font-semibold">{ $pbSettings.categories.length}</p></div>
               </div>
+              <div class="mt-3">
+                <p class="text-xs text-gray-400 mb-1">Catégories</p>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each $pbSettings.categories as c}
+                    <span class="px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-800 font-medium">{CATEGORY_LABELS[c] ?? c}</span>
+                  {/each}
+                </div>
+              </div>
+              <p class="text-xs text-gray-400 mt-3">Durée estimée : ~{Math.round($pbSettings.roundCount * $pbSettings.roundDurationSec / 60)} min</p>
             {/if}
           </div>
         </div>
@@ -157,9 +185,6 @@
 
         {#if $pbIsHost}
           <div class="space-y-2">
-            {#if notEnoughPlayers}
-              <p class="text-sm text-red-600">Au moins 2 joueurs sont requis.</p>
-            {/if}
             <button on:click={handleStart} class="btn-primary w-full py-3">Démarrer</button>
           </div>
         {:else}
@@ -171,26 +196,30 @@
         <div class="card mb-4">
           <div class="p-4 sm:p-6">
             <div class="flex items-center justify-between mb-4">
-              <div>
-                <p class="text-xs text-gray-400">Manche {$pbRoundResult ? '' : ''}{($pbStatus === 'ROUND_ACTIVE') ? '' : ''}</p>
-                <p class="font-display font-bold text-4xl text-amber-600">{ $pbLetter}</p>
+              <div class="text-center flex-1">
+                <p class="text-xs text-gray-400 mb-1">Lettre</p>
+                <p class="font-display font-bold text-6xl sm:text-7xl text-amber-600 leading-none">{ $pbLetter}</p>
               </div>
               <div class="text-right">
                 <p class="text-xs text-gray-400">Temps restant</p>
                 <p class="font-display font-bold text-2xl tabular-nums">{Math.ceil($pbTimeRemaining / 1000)}s</p>
               </div>
             </div>
-            <div class="space-y-3">
-              {#each $pbCategories as cat}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {#each $pbCategories as cat, i}
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">{CATEGORY_LABELS[cat] ?? cat}</label>
-                  <input type="text" bind:value={localAnswers[cat]} disabled={$pbSubmitted}
-                    class="w-full px-3 py-2 border border-gray-300 rounded-xl" placeholder="Mot commençant par { $pbLetter}" />
+                  <label class="block text-sm font-medium text-gray-700 mb-1" for={`cat-${cat}`}>{CATEGORY_LABELS[cat] ?? cat}</label>
+                  <input id={`cat-${cat}`} type="text" bind:value={localAnswers[cat]} disabled={$pbSubmitted}
+                    on:input={() => focusNextEmpty(i)}
+                    class="w-full px-3 py-2 border border-gray-300 rounded-xl" placeholder="Mot en « { $pbLetter} »" />
                 </div>
               {/each}
             </div>
             {#if !$pbSubmitted}
-              <button on:click={submitAnswers} class="btn-primary w-full py-3 mt-4">Valider mes réponses</button>
+              <div class="flex gap-2 mt-4">
+                <button on:click={submitAnswers} class="btn-primary flex-1 py-3">Valider mes réponses</button>
+                <button on:click={handleStop} class="btn-secondary px-4 py-3" title="STOP (fin de manche côté serveur à la fin du temps)">STOP</button>
+              </div>
             {:else}
               <p class="text-center text-gray-500 text-sm mt-4">Réponses envoyées. En attente de la fin de la manche…</p>
             {/if}
@@ -204,27 +233,33 @@
             <h2 class="font-display font-bold text-xl mb-4">Résultats de la manche</h2>
             {#if $pbRoundResult}
               <p class="text-sm text-gray-500 mb-3">Lettre : <span class="font-bold">{ $pbRoundResult.letter}</span></p>
-              <div class="space-y-3">
-                {#each $pbRoundResult.lines as line}
-                  <div class="rounded-xl border border-gray-200 p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <span class="font-semibold {line.playerId === $pbPlayerId ? 'text-amber-700' : 'text-gray-800'}">{line.nickname}</span>
-                      <span class="font-bold text-amber-600">+{line.points} pts (total {line.total})</span>
+              <details open class="mb-4">
+                <summary class="cursor-pointer font-semibold text-gray-900 mb-2">Détail par joueur</summary>
+                <div class="space-y-3">
+                  {#each $pbRoundResult.lines as line}
+                    <div class="rounded-xl border border-gray-200 p-3">
+                      <div class="flex items-center justify-between mb-2">
+                        <span class="font-semibold {line.playerId === $pbPlayerId ? 'text-amber-700' : 'text-gray-800'}">{line.nickname}</span>
+                        <span class="font-bold text-amber-600">+{line.points} pts (total {line.total})</span>
+                      </div>
+                      {#if line.invalidated}
+                        <p class="text-xs text-red-600 mb-2">Copie invalidée (déconnexion)</p>
+                      {/if}
+                      <ul class="text-sm space-y-1">
+                        {#each line.answers as a}
+                          <li class="flex items-center justify-between">
+                            <span class="text-gray-600">{CATEGORY_LABELS[a.categoryId] ?? a.categoryId}</span>
+                            <span class="font-medium {a.isCorrect === true && a.points === 5 ? 'text-amber-600' : ''}">
+                              {a.text || '—'} {a.isCorrect === true ? '✓' : a.isCorrect === false ? '✗' : ''}
+                              ({a.points}pts{a.isCorrect === true && a.points === 5 ? ' · doublon = 5 pts' : ''})
+                            </span>
+                          </li>
+                        {/each}
+                      </ul>
                     </div>
-                    {#if line.invalidated}
-                      <p class="text-xs text-red-600 mb-2">Copie invalidée (déconnexion)</p>
-                    {/if}
-                    <ul class="text-sm space-y-1">
-                      {#each line.answers as a}
-                        <li class="flex items-center justify-between">
-                          <span class="text-gray-600">{CATEGORY_LABELS[a.categoryId] ?? a.categoryId}</span>
-                          <span class="font-medium">{a.text || '—'} {a.isCorrect === true ? '✓' : a.isCorrect === false ? '✗' : ''} ({a.points}pts)</span>
-                        </li>
-                      {/each}
-                    </ul>
-                  </div>
-                {/each}
-              </div>
+                  {/each}
+                </div>
+              </details>
               <div class="mt-4">
                 <h3 class="font-semibold text-gray-900 mb-2">Classement</h3>
                 <ol class="space-y-1">
@@ -249,8 +284,14 @@
         <!-- Validation -->
         <div class="card mb-4">
           <div class="p-4 sm:p-6">
-            <h2 class="font-display font-bold text-xl mb-2">Validation</h2>
-            <p class="text-sm text-gray-500 mb-4">Vérifiez les réponses d'un autre joueur. Marquez correct/incorrect.</p>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-display font-bold text-xl">Validation</h2>
+              <div class="text-right">
+                <p class="text-xs text-gray-400">Lettre</p>
+                <p class="font-display font-bold text-2xl text-amber-600">{ $pbLetter}</p>
+              </div>
+            </div>
+            <p class="text-sm text-gray-500 mb-4">Copie anonyme à vérifier. ← incorrect · → correct.</p>
             {#if $pbValidationCopy}
               <div class="space-y-3">
                 {#each $pbValidationCopy.copy as item}
@@ -260,10 +301,10 @@
                       <p class="font-medium text-gray-800 truncate">{item.answer || '—'}</p>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                      <button on:click={() => correctionMap[item.categoryId] = true}
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === true ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}">✓</button>
                       <button on:click={() => correctionMap[item.categoryId] = false}
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === false ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'}">✗</button>
+                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === false ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'}" aria-label="Incorrect">✗</button>
+                      <button on:click={() => correctionMap[item.categoryId] = true}
+                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === true ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}" aria-label="Correct">✓</button>
                     </div>
                   </div>
                 {/each}
