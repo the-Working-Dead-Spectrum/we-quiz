@@ -84,7 +84,6 @@
   }
 
   function handleStart() {
-    notEnoughPlayers = false;
     petitBacStore.startGame();
   }
 
