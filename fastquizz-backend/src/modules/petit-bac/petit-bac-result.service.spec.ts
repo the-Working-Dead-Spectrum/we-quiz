@@ -197,7 +197,7 @@ describe('PetitBacResultService', () => {
           {
             roundIndex: 0,
             letter: 'A',
-            started,
+            startedAt: started,
             endedAt: ended,
             endReason: 'TIMEOUT',
             answers: [
@@ -232,6 +232,7 @@ describe('PetitBacResultService', () => {
         podium: [
           { playerId: 'p1', nickname: 'Alice', score: 50, rank: 1 },
           { playerId: 'p2', nickname: 'Bob', score: 50, rank: 1 },
+          { playerId: 'p3', nickname: 'Carol', score: 30, rank: 3 },
         ],
         leaderboard: [
           { playerId: 'p1', nickname: 'Alice', score: 50, rank: 1 },
@@ -242,7 +243,7 @@ describe('PetitBacResultService', () => {
           {
             roundIndex: 0,
             letter: 'A',
-            started,
+            startedAt: started,
             endedAt: ended,
             endReason: 'TIMEOUT',
             answers: [
