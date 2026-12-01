@@ -703,17 +703,6 @@ describe('GameGateway', () => {
       expect(redis.deleteGame).toHaveBeenCalledWith(PIN);
     });
 
-    it('auto-starts question 0 when the lobby expires with 1 player', async () => {
-      const host = await joinAsHost();
-      redis.getLobbyTimeRemaining.mockResolvedValue(0);
-      redis.getPlayerCount.mockResolvedValue(1);
-
-      await jest.advanceTimersByTimeAsync(1_000);
-
-      expect(redis.compareAndSetState).toHaveBeenCalledWith(PIN, { status: 'LOBBY' }, expect.objectContaining({ currentQuestionIndex: 0 }));
-      expect(eventNames(host)).toContain('question:started');
-    });
-
     it('broadcasts lobby:timer every second while in the lobby', async () => {
       const host = await joinAsHost();
       redis.getLobbyTimeRemaining.mockResolvedValue(42_000);

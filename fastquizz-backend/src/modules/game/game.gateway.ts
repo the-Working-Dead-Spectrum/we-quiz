@@ -661,17 +661,17 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
 
   private async handleLobbyExpired(pin: string): Promise<void> {
     const playerCount = await this.redis.getPlayerCount(pin);
-    if (playerCount >= MIN_PLAYERS_TO_START) {
-      this.logger.log(`Lobby of game ${pin} expired, auto-starting with ${playerCount} player(s)`);
-      await this.startQuestion(pin, 0);
+    if (playerCount === 0) {
+      this.logger.log(`Lobby of game ${pin} expired without players`);
+      this.broadcast(pin, ServerEvents.ERROR, {
+        code: 'LOBBY_EXPIRED',
+        message: 'The lobby expired before any player joined',
+      });
+      this.scheduleCleanup(pin, LOBBY_EXPIRED_CLEANUP_DELAY_MS);
       return;
     }
-    this.logger.log(`Lobby of game ${pin} expired without players`);
-    this.broadcast(pin, ServerEvents.ERROR, {
-      code: 'LOBBY_EXPIRED',
-      message: 'The lobby expired before any player joined',
-    });
-    this.scheduleCleanup(pin, LOBBY_EXPIRED_CLEANUP_DELAY_MS);
+    // Auto-start disabled: the host must click "Start" manually.
+    this.logger.log(`Lobby of game ${pin} expired with ${playerCount} player(s); waiting for manual start`);
   }
 
   private clearLobbyTimer(pin: string): void {
