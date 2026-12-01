@@ -280,4 +280,5 @@ export const pbSubmitted = derived(petitBacStore, s => s.submitted);
 export const pbRoundResult = derived(petitBacStore, s => s.roundResult);
 export const pbValidationCopy = derived(petitBacStore, s => s.validationCopy);
 export const pbResults = derived(petitBacStore, s => s.results);
+export const pbRoundIndex = derived(petitBacStore, s => s.roundIndex);
 export const pbPlayerId = derived(petitBacStore, s => s.playerId);

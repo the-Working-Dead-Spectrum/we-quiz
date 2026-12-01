@@ -20,6 +20,7 @@
     pbRoundResult,
     pbValidationCopy,
     pbResults,
+    pbRoundIndex,
     pbPlayerId,
   } from '$lib/stores';
   import { pageTitle } from '$lib/brand';
@@ -74,13 +75,13 @@
   }
 
   function submitAnswers() {
-    petitBacStore.submitAnswers(0, localAnswers);
+    petitBacStore.submitAnswers($pbRoundIndex, localAnswers);
   }
 
   function submitCorrection() {
     const copy = $pbValidationCopy;
     if (!copy) return;
-    const corrections = (copy.categories || $pbCategories).map((c: string) => ({ categoryId: c, isCorrect: correctionMap[c] ?? true }));
+    const corrections = (copy.copy || []).map((item: any) => ({ categoryId: item.categoryId, isCorrect: correctionMap[item.categoryId] ?? true }));
     petitBacStore.submitCorrection(copy.roundIndex ?? 0, corrections);
   }
 
@@ -252,17 +253,17 @@
             <p class="text-sm text-gray-500 mb-4">Vérifiez les réponses d'un autre joueur. Marquez correct/incorrect.</p>
             {#if $pbValidationCopy}
               <div class="space-y-3">
-                {#each ($pbValidationCopy.categories || $pbCategories) as cat}
+                {#each $pbValidationCopy.copy as item}
                   <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-gray-50">
                     <div class="min-w-0">
-                      <p class="text-xs text-gray-400">{CATEGORY_LABELS[cat] ?? cat}</p>
-                      <p class="font-medium text-gray-800 truncate">{($pbValidationCopy.answers?.[cat]) ?? '—'}</p>
+                      <p class="text-xs text-gray-400">{CATEGORY_LABELS[item.categoryId] ?? item.categoryId}</p>
+                      <p class="font-medium text-gray-800 truncate">{item.answer || '—'}</p>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                      <button on:click={() => correctionMap[cat] = true}
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[cat] === true ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}">✓</button>
-                      <button on:click={() => correctionMap[cat] = false}
-                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[cat] === false ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'}">✗</button>
+                      <button on:click={() => correctionMap[item.categoryId] = true}
+                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === true ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-700'}">✓</button>
+                      <button on:click={() => correctionMap[item.categoryId] = false}
+                        class="px-3 py-1.5 rounded-lg text-sm font-semibold {correctionMap[item.categoryId] === false ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700'}">✗</button>
                     </div>
                   </div>
                 {/each}
