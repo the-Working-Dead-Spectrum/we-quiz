@@ -76,6 +76,31 @@
   $: isLastQuestion = $hostGameStore.questionCount > 0 && questionNumber >= $hostGameStore.questionCount;
   $: interQuestionCountdown = $hostInterQuestionCountdown;
 
+  let showStartBanner = false;
+  let lastStatus: string | null = null;
+
+  $: if ($hostStatus === 'QUESTION_ACTIVE' && lastStatus === 'LOBBY') {
+    showStartBanner = true;
+    playStartSound();
+    setTimeout(() => (showStartBanner = false), 2000);
+  }
+  $: lastStatus = $hostStatus;
+
+  function playStartSound() {
+    try {
+      const ctx = new (window as any).AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 660;
+      gain.gain.value = 0.15;
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+      setTimeout(() => ctx.close(), 400);
+    } catch {}
+  }
+
   function handleStartGame() {
     hostGameStore.startGame();
   }
@@ -176,6 +201,13 @@
 
   <!-- Main Content -->
   <main class="px-3 sm:px-6 lg:px-8" style="padding-top: calc(4.75rem + env(safe-area-inset-top)); padding-bottom: calc(4rem + env(safe-area-inset-bottom));">
+    {#if showStartBanner}
+      <div class="fixed inset-x-0 top-20 z-40 flex justify-center pointer-events-none animate-scale-in">
+        <div class="px-6 py-3 rounded-2xl bg-amber-500 text-white font-display font-bold text-xl shadow-2xl">
+          🎮 Début du jeu !
+        </div>
+      </div>
+    {/if}
     <div class="max-w-5xl mx-auto">
       <!-- Status Bar -->
       <div class="mb-6 animate-fade-in">

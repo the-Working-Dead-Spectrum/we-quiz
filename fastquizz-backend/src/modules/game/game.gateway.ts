@@ -128,6 +128,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   // In-memory socket rooms and timers: single backend instance only (tech debt D-003).
   private readonly rooms = new Map<string, Set<GameSocket>>();
   private readonly questionTimers = new Map<string, NodeJS.Timeout>(); // key `${pin}:${questionIndex}`
+  private readonly gameStartTimers = new Map<string, NodeJS.Timeout>(); // key `pin`
   private readonly interQuestionTimers = new Map<string, NodeJS.Timeout>(); // key `pin`
   private readonly answerCountIntervals = new Map<string, NodeJS.Timeout>();
   private readonly lobbyTimers = new Map<string, NodeJS.Timeout>();
@@ -144,11 +145,13 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
 
   onModuleDestroy(): void {
     for (const timer of this.questionTimers.values()) clearTimeout(timer);
+    for (const timer of this.gameStartTimers.values()) clearTimeout(timer);
     for (const timer of this.interQuestionTimers.values()) clearTimeout(timer);
     for (const timer of this.cleanupTimers.values()) clearTimeout(timer);
     for (const interval of this.answerCountIntervals.values()) clearInterval(interval);
     for (const interval of this.lobbyTimers.values()) clearInterval(interval);
     this.questionTimers.clear();
+    this.gameStartTimers.clear();
     this.interQuestionTimers.clear();
     this.cleanupTimers.clear();
     this.answerCountIntervals.clear();
@@ -213,11 +216,18 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     if (state.status !== 'LOBBY') {
       throw new GameError('INVALID_STATE', 'The game can only be started from the lobby');
     }
+    if (this.gameStartTimers.has(dto.pin)) return; // already starting
     const playerCount = await this.redis.getPlayerCount(dto.pin);
     if (playerCount < MIN_PLAYERS_TO_START) {
       throw new GameError('NOT_ENOUGH_PLAYERS', `At least ${MIN_PLAYERS_TO_START} player is required to start`);
     }
-    await this.startQuestion(dto.pin, 0);
+    // Broadcast a 3s countdown to all (host + players), then start the first question.
+    this.broadcast(dto.pin, ServerEvents.GAME_STARTING, { countdownMs: 3_000 });
+    const timer = setTimeout(
+      () => void this.runSafely(`game start of game ${dto.pin}`, () => this.startQuestion(dto.pin, 0)),
+      3_000,
+    );
+    this.gameStartTimers.set(dto.pin, timer);
   }
 
   @SubscribeMessage(ClientEvents.HOST_NEXT_STEP)
@@ -648,7 +658,8 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     ]);
     if (!this.lobbyTimers.has(pin)) return; // cleared while awaiting (start, cleanup, other tick)
     if (!state || state.status !== 'LOBBY') {
-      this.clearLobbyTimer(pin);
+this.clearLobbyTimer(pin);
+    this.clearGameStartTimer(pin);
       return;
     }
     if (remaining > 0) {
@@ -719,11 +730,20 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     }
   }
 
+  private clearGameStartTimer(pin: string): void {
+    const timer = this.gameStartTimers.get(pin);
+    if (timer) {
+      clearTimeout(timer);
+      this.gameStartTimers.delete(pin);
+    }
+  }
+
   /** Clears every in-memory timer of the game except the cleanup timer. */
   private clearGameTimers(pin: string): void {
     this.clearLobbyTimer(pin);
     this.stopAnswerCountBroadcast(pin);
     this.clearInterQuestionTimer(pin);
+    this.clearGameStartTimer(pin);
     const prefix = `${pin}:`;
     for (const [key, timer] of this.questionTimers) {
       if (key.startsWith(prefix)) {

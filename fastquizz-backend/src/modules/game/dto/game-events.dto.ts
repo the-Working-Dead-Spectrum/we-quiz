@@ -273,6 +273,7 @@ export const ServerEvents = {
   PLAYER_JOINED: 'player:joined',
   PLAYER_STATE_SYNC: 'player:state_sync',
   QUESTION_STARTED: 'question:started',
+  GAME_STARTING: 'game:starting',
   QUESTION_ANSWER_COUNT: 'question:answer_count',
   PLAYER_ANSWER_ACCEPTED: 'player:answer_accepted',
   QUESTION_ENDED: 'question:ended',

@@ -16,6 +16,7 @@
     playerAnswerStatus,
     playerPodium,
     playerTimeRemaining,
+    playerGameStartingCountdown,
     playerLobbyTimerRemaining,
     playerInterQuestionCountdown,
     playerLobbyPlayers,
@@ -89,6 +90,7 @@
   $: correctOption = resultQuestion && correctOptionId ? resultQuestion.options.find((o) => o.id === correctOptionId) ?? null : null;
   $: myFinalEntry = $playerPodium?.finalLeaderboard.find((e) => e.playerId === $playerId) ?? null;
   $: timeLimitMs = $playerQuestion ? $playerQuestion.timeLimit * 1000 : 0;
+  $: startingCountdown = $playerGameStartingCountdown;
   $: interQuestionCountdown = $playerInterQuestionCountdown;
 
   function handleAnswer(optionId: string) {
@@ -257,6 +259,15 @@
               {/each}
             </ul>
           </section>
+        </div>
+
+      <!-- Starting countdown -->
+      {:else if $playerStatus === 'STARTING'}
+        <div class="animate-fade-in max-w-xl mx-auto text-center">
+          <div class="card p-8">
+            <p class="text-gray-500 mb-4">La partie commence dans</p>
+            <p class="font-display font-bold text-7xl text-amber-600 tabular-nums">{Math.ceil(startingCountdown / 1000)}</p>
+          </div>
         </div>
 
       <!-- Question Active -->

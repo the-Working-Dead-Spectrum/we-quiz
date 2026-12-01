@@ -64,7 +64,7 @@ export interface CreateOptionDto {
 // ---------------------------------------------------------------------------
 
 // ADR 0001 §4 — shared payload types
-export type GameStatus = 'LOBBY' | 'QUESTION_ACTIVE' | 'QUESTION_RESULT' | 'PODIUM';
+export type GameStatus = 'LOBBY' | 'STARTING' | 'QUESTION_ACTIVE' | 'QUESTION_RESULT' | 'PODIUM';
 
 export interface PlayerPublic {
   id: string;

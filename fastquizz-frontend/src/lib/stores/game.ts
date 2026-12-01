@@ -528,6 +528,8 @@ export interface PlayerGameState {
   lobbyTimerRemaining: number;
   /** ms - countdown for auto-advance between questions */
   interQuestionCountdown: number;
+  /** ms - pre-game countdown before first question */
+  gameStartingCountdown: number;
   /** Everyone in the game, in arrival order (snapshot from player:joined, then lobby:player_joined). */
   players: PlayerPublic[];
   score: number;
@@ -562,6 +564,7 @@ function initialPlayerState(): PlayerGameState {
     timeRemaining: 0,
     lobbyTimerRemaining: 0,
     interQuestionCountdown: 0,
+    gameStartingCountdown: 0,
     players: [],
     score: 0,
     rank: 0,
@@ -590,6 +593,7 @@ function createPlayerGameStore() {
 
   const clock = createQuestionClock((ms) => update((s) => ({ ...s, timeRemaining: ms })));
   const interQuestionClock = createQuestionClock((ms) => update((s) => ({ ...s, interQuestionCountdown: ms })));
+  const gameStartingClock = createQuestionClock((ms) => update((s) => ({ ...s, gameStartingCountdown: ms })));
   const transientError = createTransientError((message) => update((s) => ({ ...s, error: message })));
 
   function identify(): ClientEvent | null {
@@ -602,6 +606,7 @@ function createPlayerGameStore() {
   function teardown(): void {
     clock.stop();
     interQuestionClock.stop();
+    gameStartingClock.stop();
     if (ws) {
       destroyWebSocketManager(ws);
       ws = null;
@@ -739,8 +744,15 @@ function createPlayerGameStore() {
       update((s) => ({ ...s, lobbyTimerRemaining: data.remaining }));
     });
 
+    manager.on('game:starting', (data) => {
+      gameStartingClock.start(data.countdownMs ?? 3000);
+      update((s) => ({ ...s, status: 'STARTING', gameStartingCountdown: data.countdownMs ?? 3000, timeRemaining: 0 }));
+      try { new Audio('/start.mp3').play().catch(() => {}); } catch {}
+    });
+
     manager.on('question:started', (data) => {
       interQuestionClock.stop();
+      gameStartingClock.stop();
       update((s) => {
         const sameQuestion = s.question?.questionIndex === data.questionIndex;
         return {
@@ -962,6 +974,7 @@ export const playerQuestionResults = derived(playerGameStore, ($s) => $s.questio
 export const playerAnswerStatus = derived(playerGameStore, ($s) => $s.answerStatus);
 export const playerPodium = derived(playerGameStore, ($s) => $s.podium);
 export const playerTimeRemaining = derived(playerGameStore, ($s) => $s.timeRemaining);
+export const playerGameStartingCountdown = derived(playerGameStore, ($s) => $s.gameStartingCountdown);
 export const playerLobbyTimerRemaining = derived(playerGameStore, ($s) => $s.lobbyTimerRemaining);
 export const playerInterQuestionCountdown = derived(playerGameStore, ($s) => $s.interQuestionCountdown);
 export const playerLobbyPlayers = derived(playerGameStore, ($s) => $s.players);
