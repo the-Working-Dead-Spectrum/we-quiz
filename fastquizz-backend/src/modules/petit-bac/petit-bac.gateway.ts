@@ -98,7 +98,12 @@ export class PetitBacGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     this.allowedOrigin = normalizeOrigin(configService.get<string>('app.frontendUrl') || DEFAULT_FRONTEND_URL);
     // The engine owns the server-side timers and sends through the gateway (no circular DI).
-    this.rounds.setBroadcaster((pin, event, data) => this.broadcast(pin, event, data));
+    this.rounds.setBroadcaster((pin, event, data) => {
+      this.broadcast(pin, event, data);
+      if (event === 'pb:round_result') {
+        void this.redis.setLastRoundResult(pin, data);
+      }
+    });
     this.rounds.setPlayerSender((pin, playerId, event, data) => this.sendToPlayer(pin, playerId, event, data));
     // T-032: the engine hands the finished-game snapshot to the result service for the durable write.
     this.rounds.setFinishedHandler((pin, snapshot) => this.results.persistFinishedGame(pin, snapshot));
@@ -405,7 +410,34 @@ export class PetitBacGateway implements OnGatewayConnection, OnGatewayDisconnect
   private async sendState(client: PetitBacSocket, pin: string): Promise<void> {
     const state = await this.requireState(pin);
     const players = await this.redis.getAllPlayers(pin);
-    client.send(JSON.stringify({ event: 'pb:state', data: buildStatePayload(state, players) }));
+    const payload = buildStatePayload(state, players) as unknown as Record<string, unknown>;
+    // T-037: restore player-specific data on reconnect.
+    if (client.playerId) {
+      if (state.status === 'ROUND_ACTIVE') {
+        const answers = await this.redis.getAnswers(pin, state.roundIndex, client.playerId);
+        payload.answers = answers ?? {};
+        payload.submitted = answers !== null;
+      } else if (state.status === 'ROUND_RESULT') {
+        const last = await this.redis.getLastRoundResult(pin);
+        if (last) payload.roundResult = last;
+      } else if (state.status === 'FINISHED') {
+        const r = await this.results.getResults(pin);
+        if (r) payload.results = r;
+      } else if (state.status === 'VALIDATION') {
+        const targetId = await this.redis.getValidationAssignment(pin, state.roundIndex, client.playerId);
+        if (targetId) {
+          const roundAnswers = await this.redis.getRoundAnswers(pin, state.roundIndex);
+          const targetAnswers = roundAnswers[targetId] ?? {};
+          const copy = state.categories.map((categoryId) => ({
+            categoryId,
+            answer: targetAnswers[categoryId] ?? '',
+          }));
+          const deadline = await this.redis.getValidationDeadline(pin, state.roundIndex);
+          payload.validationCopy = { roundIndex: state.roundIndex, copy, deadline };
+        }
+      }
+    }
+    client.send(JSON.stringify({ event: 'pb:state', data: payload }));
   }
 
   private async broadcastLobby(pin: string): Promise<void> {

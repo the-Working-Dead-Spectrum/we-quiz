@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 import { ConfigService } from '@nestjs/config';
+import { VALIDATION_TIMEOUT_MS } from '../../modules/petit-bac/petit-bac-rules';
 
 /** Live status stored in Redis (ADR 0002 section 2). */
 export type PetitBacStatusValue =
@@ -281,6 +282,14 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
 
   private validationDeadlineKey(pin: string, round: number): string {
     return `pb:${pin}:validation_deadline:${round}`;
+  }
+
+  private validationAssignmentsKey(pin: string, round: number): string {
+    return `pb:${pin}:validation_assignments:${round}`;
+  }
+
+  private lastRoundResultKey(pin: string): string {
+    return `pb:${pin}:last_round_result`;
   }
 
   private scoredKey(pin: string, round: number): string {
@@ -602,6 +611,39 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
     return value ? toInt(value, 0) : 0;
   }
 
+  /** Stores the corrector->target assignment map for a validation round (JSON). */
+  async setValidationAssignments(
+    pin: string,
+    round: number,
+    assignments: Array<{ correctorId: string; targetId: string }>,
+  ): Promise<void> {
+    const map: Record<string, string> = {};
+    for (const a of assignments) map[a.correctorId] = a.targetId;
+    await this.client.set(
+      this.validationAssignmentsKey(pin, round),
+      JSON.stringify(map),
+      'PX',
+      VALIDATION_TIMEOUT_MS,
+    );
+  }
+
+  /** Returns the target player id assigned to `correctorId`, or null. */
+  async getValidationAssignment(pin: string, round: number, correctorId: string): Promise<string | null> {
+    const data = await this.client.get(this.validationAssignmentsKey(pin, round));
+    if (!data) return null;
+    const map = JSON.parse(data) as Record<string, string>;
+    return map[correctorId] ?? null;
+  }
+
+  /** Stores the last round result payload for reconnect restore. */
+  async setLastRoundResult(pin: string, payload: unknown): Promise<void> {
+    await this.client.set(this.lastRoundResultKey(pin), JSON.stringify(payload), 'EX', PETIT_BAC_TTL_SECONDS);
+  }
+  async getLastRoundResult(pin: string): Promise<unknown | null> {
+    const data = await this.client.get(this.lastRoundResultKey(pin));
+    return data ? JSON.parse(data) : null;
+  }
+
   // ========== LETTER DRAW ==========
   /** Atomic draw without repetition. Returns the drawn letter, or null when the game is gone. */
   async drawLetter(pin: string): Promise<{ result: DrawLetterResult; letter: string | null }> {
@@ -684,6 +726,7 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
       keys.push(this.correctionsKey(pin, round));
       keys.push(this.reopenDeadlineKey(pin, round));
       keys.push(this.validationDeadlineKey(pin, round));
+      keys.push(this.validationAssignmentsKey(pin, round));
       keys.push(this.scoredKey(pin, round));
     }
 

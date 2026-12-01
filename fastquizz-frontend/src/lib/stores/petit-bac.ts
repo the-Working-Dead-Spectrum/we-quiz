@@ -149,6 +149,10 @@ export function createPetitBacStore() {
       update(s => ({
         ...s, status: data.status as PbStatus, roundIndex: data.roundIndex, roundCount: data.roundCount,
         letter: data.letter, categories: data.categories, deadline: data.deadline, players: data.players,
+        answers: data.answers ?? s.answers, submitted: data.submitted ?? s.submitted,
+        roundResult: data.roundResult ?? s.roundResult,
+        validationCopy: data.validationCopy ?? s.validationCopy,
+        results: data.results ?? s.results,
       }));
       if (data.status === 'ROUND_ACTIVE') {
         const ms = Math.max(0, data.deadline - data.serverTime);
@@ -176,6 +180,10 @@ export function createPetitBacStore() {
     });
     on('pb:game_finished', (data: any) => {
       clock.stop();
+      const p = get(store).pin;
+      if (p) clearPbHostToken(p);
+      clearStoredPbPlayerSession();
+      hostToken = null;
       update(s => ({ ...s, status: 'FINISHED', results: data }));
     });
     on('error', (e: any) => {

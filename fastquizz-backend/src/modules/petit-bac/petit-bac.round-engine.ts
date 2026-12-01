@@ -460,6 +460,7 @@ export class PetitBacRoundEngine {
 
     const deadline = Date.now() + VALIDATION_TIMEOUT_MS;
     await this.redis.setValidationDeadline(pin, roundIndex, VALIDATION_TIMEOUT_MS);
+    await this.redis.setValidationAssignments(pin, roundIndex, assignments);
 
     const roundAnswers = await this.redis.getRoundAnswers(pin, roundIndex);
     for (const assignment of assignments) {
