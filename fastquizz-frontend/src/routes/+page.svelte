@@ -43,19 +43,21 @@
       players: '2 à 8',
       duration: '5 à 10 min',
       rounds: '5 manches',
-      available: false,
-      badge: 'Bientôt disponible',
+      available: true,
+      badge: undefined,
     },
   ];
 
   function handlePlay(game: GameMode) {
     if (!game.available) return;
     if (game.id === 'quiz') goto('/admin');
+    else if (game.id === 'petit-bac') goto('/petit-bac');
   }
 
   function handleJoin(game: GameMode) {
     if (!game.available) return;
     if (game.id === 'quiz') goto('/player/join');
+    else if (game.id === 'petit-bac') goto('/petit-bac');
   }
 </script>
 
