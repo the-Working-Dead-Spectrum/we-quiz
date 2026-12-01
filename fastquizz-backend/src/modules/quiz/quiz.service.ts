@@ -35,10 +35,9 @@ export class QuizService {
     });
   }
 
-  // Always scoped to the caller: there is no "list another user's quizzes" use case (IDOR fix, T-010 S3).
-  async findAll(userId: string) {
+  // All authenticated users (admins) see every quiz; ownership still governs management.
+  async findAll(_userId: string) {
     return this.prisma.quiz.findMany({
-      where: { authorId: userId },
       include: QUIZ_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });

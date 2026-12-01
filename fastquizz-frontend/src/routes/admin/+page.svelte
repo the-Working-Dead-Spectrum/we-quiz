@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { authStore, isAuthenticated, flashMessage, storeHostToken } from '$lib/stores';
+  import { authStore, isAuthenticated, flashMessage, storeHostToken, currentUser } from '$lib/stores';
   import { api, getAuthToken } from '$lib/utils/api';
   import { pageTitle } from '$lib/brand';
   import BrandLogo from '$lib/components/BrandLogo.svelte';
@@ -17,6 +17,8 @@
     description: string | null;
     isPublic: boolean;
     shareToken: string | null;
+    authorId: string;
+    author?: { id: string; name: string } | null;
     questions: Array<{ id: string }>;
     createdAt: string;
     updatedAt: string;
@@ -244,6 +246,13 @@
                     <p class="text-sm text-gray-500 mb-4 line-clamp-2">{quiz.description}</p>
                   {/if}
 
+                  {#if quiz.author?.name}
+                    <p class="text-xs text-gray-400 mb-4">
+                      Par <span class="font-medium text-gray-600">{quiz.author.name}</span>
+                      {#if quiz.authorId === $currentUser?.id}<span class="ml-1 text-primary-600">(vous)</span>{/if}
+                    </p>
+                  {/if}
+
                   <div class="flex flex-col min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between gap-0.5 text-xs text-gray-400 mb-4 mt-auto">
                     <span>Créé le {formatDate(quiz.createdAt)}</span>
                     <span>Modifié le {formatDate(quiz.updatedAt)}</span>
@@ -260,6 +269,7 @@
                         </svg>
                         Lancer
                       </button>
+{#if quiz.authorId === $currentUser?.id}
                       <button
                         on:click={() => handleEditQuiz(quiz.id)}
                         class="btn-icon btn-ghost"
@@ -294,6 +304,7 @@
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
                       </button>
+                    {/if}
                     </div>
                 </div>
               </div>

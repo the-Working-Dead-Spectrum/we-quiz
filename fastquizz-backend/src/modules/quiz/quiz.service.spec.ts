@@ -116,13 +116,12 @@ describe('QuizService', () => {
   });
 
   describe('findAll', () => {
-    it('should always filter by the given user id', async () => {
+    it('should return all quizzes (admin view), ignoring the caller id', async () => {
       prisma.quiz.findMany.mockResolvedValue([mockQuiz]);
 
       const result = await service.findAll(ownerId);
 
       expect(prisma.quiz.findMany).toHaveBeenCalledWith({
-        where: { authorId: ownerId },
         include: expect.any(Object),
         orderBy: { createdAt: 'desc' },
       });
