@@ -234,9 +234,13 @@
               <div class="card-hover group flex flex-col">
                 <div class="p-4 sm:p-6 flex flex-col flex-1">
                   <div class="flex items-start justify-between gap-3 mb-3">
-                    <h3 class="font-display font-semibold text-lg text-gray-900 group-hover:text-primary-600 transition-colors line-clamp-2 min-w-0">
+                    <button
+                      type="button"
+                      on:click={() => quiz.authorId === $currentUser?.id ? handleEditQuiz(quiz.id) : goto(`/admin/quiz-view/${quiz.id}`)}
+                      class="text-left font-display font-semibold text-lg text-gray-900 group-hover:text-primary-600 transition-colors line-clamp-2 min-w-0 hover:underline"
+                    >
                       {quiz.title}
-                    </h3>
+                    </button>
                     <span class="shrink-0 px-2 py-1 text-xs font-medium bg-primary-100 text-primary-700 rounded-full whitespace-nowrap">
                       {quiz.questions.length} question{quiz.questions.length > 1 ? 's' : ''}
                     </span>

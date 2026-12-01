@@ -155,10 +155,12 @@ describe('QuizService', () => {
       expect(result.title).toBe('Test Quiz');
     });
 
-    it('non-owner gets 404 for a private quiz (existence not revealed)', async () => {
+    it('non-owner gets a stripped view (no isCorrect/shareToken) of any quiz', async () => {
       prisma.quiz.findUnique.mockResolvedValue({ ...mockQuizWithQuestions, isPublic: false });
 
-      await expect(service.findOne(mockQuiz.id, otherUserId)).rejects.toThrow(NotFoundException);
+      const result = await service.findOne(mockQuiz.id, otherUserId);
+
+      expectNoSecrets(result);
     });
 
     it('should throw NotFoundException for non-existent quiz', async () => {

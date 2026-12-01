@@ -56,10 +56,8 @@ export class QuizService {
     if (quiz.authorId === userId) {
       return quiz;
     }
-    if (quiz.isPublic) {
-      return this.toPublicView(quiz);
-    }
-    throw new NotFoundException('Quiz not found');
+    // Any authenticated user (admin) may view a quiz's questions/options (answers stripped).
+    return this.toPublicView(quiz);
   }
 
   /**
