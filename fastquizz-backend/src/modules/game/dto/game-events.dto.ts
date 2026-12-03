@@ -43,6 +43,12 @@ export class HostCreateGameDto {
   @IsString()
   @Length(1, 128)
   shareToken?: string;
+
+  @ApiProperty({ description: 'Game mode', required: false, enum: ['classic', 'survival'] })
+  @Transform(rawValue)
+  @IsOptional()
+  @IsString()
+  mode?: 'classic' | 'survival';
 }
 
 class HostGameActionDto {
@@ -140,6 +146,7 @@ export interface PlayerPublic {
   correctAnswersCount: number;
   connected: boolean;
   joinedAt: number;
+  lives: number;
 }
 
 export interface LeaderboardEntry {
@@ -161,6 +168,7 @@ export interface HostGameCreatedPayload {
   quizTitle: string;
   questionCount: number;
   hostToken: string;
+  mode: 'classic' | 'survival';
 }
 
 export interface GameStateChangedPayload {
@@ -169,6 +177,7 @@ export interface GameStateChangedPayload {
   questionCount: number;
   timeRemaining: number;
   players: PlayerPublic[];
+  mode: 'classic' | 'survival';
 }
 
 export interface LobbyPlayerJoinedPayload {
@@ -195,6 +204,7 @@ export interface PlayerJoinedPayload {
   quizTitle: string;
   questionCount: number;
   players: PlayerPublic[];
+  mode: 'classic' | 'survival';
 }
 
 export interface PlayerStateSyncPayload {
@@ -247,6 +257,12 @@ export interface PlayerFeedbackPayload {
   correctOptionId: string;
 }
 
+export interface MancheTermineePayload {
+  survivors: LeaderboardEntry[];
+  eliminated: LeaderboardEntry[];
+  survivorCount: number;
+}
+
 export interface GamePodiumPayload {
   podium: LeaderboardEntry[];
   finalLeaderboard: LeaderboardEntry[];
@@ -279,5 +295,6 @@ export const ServerEvents = {
   QUESTION_ENDED: 'question:ended',
   PLAYER_FEEDBACK: 'player:feedback',
   GAME_PODIUM: 'game:podium',
+  MANCHE_TERMINEE: 'manche:terminee',
   ERROR: 'error',
 } as const;

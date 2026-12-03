@@ -43,6 +43,7 @@
     const pin = (params.get('pin') || '').trim().toUpperCase();
     const quizId = params.get('quizId') || '';
     const shareToken = params.get('shareToken') || undefined;
+    const mode = (params.get('mode') as 'classic' | 'survival') || 'classic';
 
     if (pin) {
       // Refresh or "Ouvrir le lobby": re-join with the stored hostToken, never re-create.
@@ -53,7 +54,7 @@
       }
     } else if (quizId) {
       createReturnUrl = shareToken ? `/quiz/${encodeURIComponent(shareToken)}` : '/public';
-      hostGameStore.createGame(quizId, shareToken);
+      hostGameStore.createGame(quizId, shareToken, mode);
     } else {
       goto('/admin', { replaceState: true });
       return;

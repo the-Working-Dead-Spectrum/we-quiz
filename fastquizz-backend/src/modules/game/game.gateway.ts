@@ -34,6 +34,8 @@ import {
   calculateScore,
   INTER_QUESTION_DELAY_MS,
   isPlayableQuestion,
+  isMancheEnd,
+  isSurvivalPodiumReached,
   LEADERBOARD_TOP_SIZE,
   LOBBY_DURATION_MS,
   LOBBY_EXPIRED_CLEANUP_DELAY_MS,
@@ -67,6 +69,7 @@ import {
   PlayerJoinedPayload,
   PlayerPublic,
   PlayerStateSyncPayload,
+  MancheTermineePayload,
   QuestionAnswerCountPayload,
   QuestionEndedPayload,
   QuestionStartedPayload,
@@ -182,7 +185,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @ConnectedSocket() client: GameSocket,
     @MessageBody() dto: HostCreateGameDto,
   ): Promise<void> {
-    const game = await this.gameService.createAnonymousGame(dto.quizId, dto.shareToken);
+    const game = await this.gameService.createAnonymousGame(dto.quizId, dto.shareToken, dto.mode);
     await this.ensureLobbyTimer(game.pin);
     await this.sendHostSnapshot(client, game.pin, game.hostToken);
   }
@@ -241,12 +244,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       throw new GameError('INVALID_STATE', 'The next step is only available once a question has ended');
     }
     this.clearInterQuestionTimer(dto.pin);
-    const nextIndex = state.currentQuestionIndex + 1;
-    if (nextIndex >= state.questionCount) {
-      await this.showPodium(dto.pin);
-    } else {
-      await this.startQuestion(dto.pin, nextIndex);
-    }
+    await this.advanceAfterResult(dto.pin, state.currentQuestionIndex);
   }
 
   // ========== PLAYER EVENTS ==========
@@ -293,6 +291,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       quizTitle: state.quizTitle,
       questionCount: state.questionCount,
       players: players.map(toPlayerPublic),
+      mode: state.mode,
     });
     const freshState = (await this.redis.getGameState(dto.pin)) ?? state;
     this.send<GameStateChangedPayload>(
@@ -547,6 +546,19 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       }),
     );
 
+    // Survival: a wrong answer or a timeout costs a life. Lives are decremented here (end of
+    // question) but eliminations only happen at the end of the round (endManche), never mid-round.
+    if (state.mode === 'survival') {
+      await this.redis.decrementSurvivalLives(
+        pin,
+        players.map((player) => {
+          const answer = answersByPlayer.get(player.id);
+          const isCorrect = answer !== undefined && answer.isCorrect;
+          return { playerId: player.id, isCorrect, pointsEarned: 0 };
+        }),
+      );
+    }
+
     const standings = await this.loadStandings(pin);
     this.broadcast<QuestionEndedPayload>(
       pin,
@@ -569,23 +581,64 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     if (questionIndex + 1 < state.questionCount) {
       this.clearInterQuestionTimer(pin);
       const timer = setTimeout(
-        () => void this.runSafely(`auto-advance after question ${questionIndex} of game ${pin}`, () => this.autoAdvanceQuestion(pin, questionIndex)),
+        () => void this.runSafely(`auto-advance after question ${questionIndex} of game ${pin}`, () => this.advanceAfterResult(pin, questionIndex)),
         INTER_QUESTION_DELAY_MS,
       );
       this.interQuestionTimers.set(pin, timer);
     }
   }
 
-  private async autoAdvanceQuestion(pin: string, completedQuestionIndex: number): Promise<void> {
-    // Verify the game is still in QUESTION_RESULT state for the completed question
+  /**
+   * Continues the game after a question result: ends the round in survival mode (life-based
+   * eliminations, early podium when <= SURVIVAL_PODIUM_THRESHOLD survivors), otherwise starts
+   * the next question or shows the podium after the last one.
+   */
+  private async advanceAfterResult(pin: string, completedQuestionIndex: number): Promise<void> {
     const state = await this.redis.getGameState(pin);
     if (!state) return;
     if (state.status !== 'QUESTION_RESULT') return;
     if (state.currentQuestionIndex !== completedQuestionIndex) return;
 
+    if (state.mode === 'survival' && isMancheEnd(completedQuestionIndex)) {
+      // A manche just closed: apply eliminations and emit `manche:terminee`.
+      await this.endManche(pin, state);
+      return;
+    }
+
     const nextIndex = completedQuestionIndex + 1;
     if (nextIndex >= state.questionCount) {
-      // No more questions, go to podium (host will manually trigger, but we can also auto-advance)
+      await this.showPodium(pin);
+    } else {
+      await this.startQuestion(pin, nextIndex);
+    }
+  }
+
+  /**
+   * End of a survival round (manche): eliminates players who reached 0 lives, emits
+   * `manche:terminee`, and either jumps to the podium (<= threshold survivors) or continues
+   * with the next question (or ends the game when the quiz is over).
+   */
+  private async endManche(pin: string, state: GameState): Promise<void> {
+    const players = await this.redis.getAllPlayers(pin);
+    const survivors = players.filter((player) => player.lives > 0);
+    const eliminated = players.filter((player) => player.lives <= 0);
+    const standings = await this.loadStandings(pin);
+
+    this.broadcast<MancheTermineePayload>(pin, ServerEvents.MANCHE_TERMINEE, {
+      survivors: toLeaderboardEntries(survivors, standings),
+      eliminated: toLeaderboardEntries(eliminated, standings),
+      survivorCount: survivors.length,
+    });
+
+    if (isSurvivalPodiumReached(survivors.length)) {
+      // <= 3 survivors (including 0 -> best score wins, 1 -> victory): the game ends now.
+      await this.showPodium(pin);
+      return;
+    }
+
+    const nextIndex = state.currentQuestionIndex + 1;
+    if (nextIndex >= state.questionCount) {
+      // Quiz is over with more than the threshold survivors: they share the podium.
       await this.showPodium(pin);
     } else {
       await this.startQuestion(pin, nextIndex);
@@ -777,6 +830,7 @@ this.clearLobbyTimer(pin);
       quizTitle: state.quizTitle,
       questionCount: state.questionCount,
       hostToken,
+      mode: state.mode,
     });
     this.bindHost(client, pin);
     this.send<GameStateChangedPayload>(
@@ -850,6 +904,7 @@ this.clearLobbyTimer(pin);
       quizTitle: state.quizTitle,
       questionCount: state.questionCount,
       players: players.map(toPlayerPublic),
+      mode: state.mode,
     });
     this.send<GameStateChangedPayload>(
       client,
@@ -945,6 +1000,7 @@ this.clearLobbyTimer(pin);
       questionCount: state.questionCount,
       timeRemaining,
       players: players.map(toPlayerPublic),
+      mode: state.mode,
     };
   }
 
@@ -991,6 +1047,7 @@ this.clearLobbyTimer(pin);
           score: entry.score,
           rank: index + 1,
           correctAnswersCount: player.correctAnswersCount,
+      lives: player.lives,
         };
       });
     const rankById = new Map(leaderboard.map((entry) => [entry.playerId, entry.rank]));
@@ -1128,6 +1185,7 @@ function toPlayerPublic(player: PlayerData): PlayerPublic {
     score: player.score,
     streak: player.streak,
     correctAnswersCount: player.correctAnswersCount,
+      lives: player.lives,
     connected: player.connected,
     joinedAt: player.joinedAt,
   };
@@ -1183,4 +1241,11 @@ function buildPodium(standings: Standings): GamePodiumPayload {
     podium: standings.leaderboard.slice(0, PODIUM_SIZE),
     finalLeaderboard: standings.leaderboard,
   };
+}
+
+/** Leaderboard entries for a subset of players, in rank order (survivors / eliminated of a manche). */
+function toLeaderboardEntries(players: PlayerData[], standings: Standings): LeaderboardEntry[] {
+  return players
+    .map((player) => standings.leaderboard.find((entry) => entry.playerId === player.id))
+    .filter((entry): entry is LeaderboardEntry => entry !== undefined);
 }

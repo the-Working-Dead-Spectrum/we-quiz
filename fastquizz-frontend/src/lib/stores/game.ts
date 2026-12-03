@@ -22,6 +22,7 @@ import type {
   GameStatus,
   HostCreateGamePayload,
   LobbyPlayerJoinedEvent,
+  MancheTermineeEvent,
   PlayerFeedbackEvent,
   PlayerJoinPayload,
   PlayerPublic,
@@ -205,6 +206,8 @@ export interface HostGameState {
   status: GameStatus;
   currentQuestionIndex: number;
   questionCount: number;
+  /** Game mode (T-027): 'classic' | 'survival'. */
+  mode: 'classic' | 'survival';
   /** ms */
   timeRemaining: number;
   /** ms */
@@ -214,6 +217,8 @@ export interface HostGameState {
   players: PlayerPublic[];
   question: QuestionStartedEvent | null;
   questionResults: QuestionEndedEvent | null;
+  /** Survival (T-027): last round result (survivors / eliminated). */
+  manche: MancheTermineeEvent | null;
   podium: GamePodiumEvent | null;
   answerCount: { answered: number; total: number };
   isConnected: boolean;
@@ -230,12 +235,14 @@ function initialHostState(): HostGameState {
     status: 'LOBBY',
     currentQuestionIndex: -1,
     questionCount: 0,
+    mode: 'classic',
     timeRemaining: 0,
     lobbyTimerRemaining: 0,
     interQuestionCountdown: 0,
     players: [],
     question: null,
     questionResults: null,
+    manche: null,
     podium: null,
     answerCount: { answered: 0, total: 0 },
     isConnected: false,
@@ -327,7 +334,7 @@ function createHostGameStore() {
       hostToken = data.hostToken;
       pendingCreate = null;
       storeHostToken(data.pin, data.hostToken);
-      update((s) => ({ ...s, pin: data.pin, quizTitle: data.quizTitle, questionCount: data.questionCount }));
+      update((s) => ({ ...s, pin: data.pin, quizTitle: data.quizTitle, questionCount: data.questionCount, mode: data.mode }));
     });
 
     manager.on('game:state_changed', (data) => {
@@ -337,6 +344,7 @@ function createHostGameStore() {
         status: data.status,
         currentQuestionIndex: data.currentQuestionIndex,
         questionCount: data.questionCount,
+        mode: data.mode,
         timeRemaining: data.status === 'QUESTION_ACTIVE' ? data.timeRemaining : 0,
         lobbyTimerRemaining: data.status === 'LOBBY' ? s.lobbyTimerRemaining : 0,
         players: data.players,
@@ -371,6 +379,7 @@ function createHostGameStore() {
         questionCount: data.questionCount,
         question: data,
         questionResults: null,
+        manche: null,
         lobbyTimerRemaining: 0,
         interQuestionCountdown: 0,
         answerCount:
@@ -413,6 +422,11 @@ function createHostGameStore() {
       update((s) => ({ ...s, status: 'PODIUM', podium: data, timeRemaining: 0, interQuestionCountdown: 0 }));
     });
 
+    // T-027 Mode Survie: end of a round (manche) — survivors / eliminated.
+    manager.on('manche:terminee', (data) => {
+      update((s) => ({ ...s, manche: data }));
+    });
+
     manager.on('error', handleError);
 
     manager.connect();
@@ -430,11 +444,11 @@ function createHostGameStore() {
     subscribe,
 
     /** Anonymous hosting via WS (ADR 0001 §5 `host:create_game`). */
-    createGame(quizId: string, shareToken?: string): void {
+    createGame(quizId: string, shareToken?: string, mode: 'classic' | 'survival' = 'classic'): void {
       transientError.clear();
-      set(initialHostState());
+      set({ ...initialHostState(), mode });
       hostToken = null;
-      pendingCreate = shareToken ? { quizId, shareToken } : { quizId };
+      pendingCreate = shareToken ? { quizId, shareToken, mode } : { quizId, mode };
       open();
     },
 
@@ -504,6 +518,7 @@ function withJoinedPlayer(players: PlayerPublic[], data: LobbyPlayerJoinedEvent)
       correctAnswersCount: 0,
       connected: true,
       joinedAt: Date.now(),
+      lives: 0,
     },
   ];
 }
@@ -522,6 +537,8 @@ export interface PlayerGameState {
   status: GameStatus;
   currentQuestionIndex: number;
   questionCount: number;
+  /** Game mode (T-027): 'classic' | 'survival'. */
+  mode: 'classic' | 'survival';
   /** ms */
   timeRemaining: number;
   /** ms */
@@ -542,6 +559,8 @@ export interface PlayerGameState {
   selectedOptionId: string | null;
   feedback: PlayerFeedbackEvent | null;
   questionResults: QuestionEndedEvent | null;
+  /** Survival (T-027): last round result (survivors / eliminated). */
+  manche: MancheTermineeEvent | null;
   podium: GamePodiumEvent | null;
   isConnected: boolean;
   /** True from a socket loss until the reconnect snapshot ends (`player:state_sync`). */
@@ -561,6 +580,7 @@ function initialPlayerState(): PlayerGameState {
     status: 'LOBBY',
     currentQuestionIndex: -1,
     questionCount: 0,
+    mode: 'classic',
     timeRemaining: 0,
     lobbyTimerRemaining: 0,
     interQuestionCountdown: 0,
@@ -575,6 +595,7 @@ function initialPlayerState(): PlayerGameState {
     selectedOptionId: null,
     feedback: null,
     questionResults: null,
+    manche: null,
     podium: null,
     isConnected: false,
     isReconnecting: false,
@@ -694,6 +715,7 @@ function createPlayerGameStore() {
         nickname: data.nickname,
         quizTitle: data.quizTitle,
         questionCount: data.questionCount,
+        mode: data.mode,
         players: byArrival(data.players),
         isConnected: true,
         isReconnecting: wasFirstJoin ? false : s.isReconnecting,
@@ -725,6 +747,7 @@ function createPlayerGameStore() {
           status: data.status,
           currentQuestionIndex: data.currentQuestionIndex,
           questionCount: data.questionCount,
+          mode: data.mode,
           timeRemaining: data.status === 'QUESTION_ACTIVE' ? data.timeRemaining : 0,
           lobbyTimerRemaining: data.status === 'LOBBY' ? s.lobbyTimerRemaining : 0,
         };
@@ -767,6 +790,7 @@ function createPlayerGameStore() {
           selectedOptionId: sameQuestion ? s.selectedOptionId : null,
           feedback: null,
           questionResults: null,
+          manche: null,
         };
       });
       clock.start(data);
@@ -838,6 +862,11 @@ function createPlayerGameStore() {
           correctAnswersCount: me?.correctAnswersCount ?? s.correctAnswersCount,
         };
       });
+    });
+
+    // T-027 Mode Survie: end of a round (manche) — survivors / eliminated.
+    manager.on('manche:terminee', (data) => {
+      update((s) => ({ ...s, manche: data }));
     });
 
     // Last message of the reconnect snapshot (ADR 0001 §7).
@@ -952,6 +981,8 @@ export const hostPlayers = derived(hostGameStore, ($s) => $s.players);
 export const hostPlayerCount = derived(hostGameStore, ($s) => $s.players.length);
 export const hostCurrentQuestion = derived(hostGameStore, ($s) => $s.question);
 export const hostQuestionResults = derived(hostGameStore, ($s) => $s.questionResults);
+export const hostManche = derived(hostGameStore, ($s) => $s.manche);
+export const hostMode = derived(hostGameStore, ($s) => $s.mode);
 export const hostPodium = derived(hostGameStore, ($s) => $s.podium);
 export const hostAnswerCount = derived(hostGameStore, ($s) => $s.answerCount);
 export const hostTimeRemaining = derived(hostGameStore, ($s) => $s.timeRemaining);
@@ -971,6 +1002,7 @@ export const playerStreak = derived(playerGameStore, ($s) => $s.streak);
 export const playerQuestion = derived(playerGameStore, ($s) => $s.question);
 export const playerFeedback = derived(playerGameStore, ($s) => $s.feedback);
 export const playerQuestionResults = derived(playerGameStore, ($s) => $s.questionResults);
+export const playerManche = derived(playerGameStore, ($s) => $s.manche);
 export const playerAnswerStatus = derived(playerGameStore, ($s) => $s.answerStatus);
 export const playerPodium = derived(playerGameStore, ($s) => $s.podium);
 export const playerTimeRemaining = derived(playerGameStore, ($s) => $s.timeRemaining);
@@ -983,6 +1015,14 @@ export const playerIsReconnecting = derived(playerGameStore, ($s) => $s.isReconn
 export const playerError = derived(playerGameStore, ($s) => $s.error);
 export const playerCurrentQuestionIndex = derived(playerGameStore, ($s) => $s.currentQuestionIndex);
 export const playerQuestionCount = derived(playerGameStore, ($s) => $s.questionCount);
+
+/** Survival (T-027): the local player's remaining lives (from the roster snapshot). */
+export const playerLives = derived(playerGameStore, ($s) =>
+  $s.playerId ? ($s.players.find((p) => p.id === $s.playerId)?.lives ?? 0) : 0,
+);
+
+/** Game mode (T-027): 'classic' | 'survival' (drives the lives/eliminated badge). */
+export const playerMode = derived(playerGameStore, ($s) => $s.mode);
 
 /** The player may click an option. */
 export const canAnswer = derived(

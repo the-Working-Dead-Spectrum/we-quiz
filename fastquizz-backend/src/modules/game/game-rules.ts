@@ -11,6 +11,15 @@ export const ANSWER_COUNT_INTERVAL_MS = 500;
 export const DEFAULT_MAX_PLAYERS = 500;
 export const LEADERBOARD_TOP_SIZE = 10;
 export const PODIUM_SIZE = 3;
+export const DEFAULT_SURVIVAL_LIVES = 3;
+export const SURVIVAL_PODIUM_THRESHOLD = 3;
+/**
+ * Survival: a manche (round) groups this many questions. Lives are decremented at each question
+ * end, but eliminations and the `manche:terminee` event happen only when a manche closes. With the
+ * default of 1, every question is a manche, so a round can end early (<= threshold survivors ->
+ * direct podium) while the remaining questions are skipped.
+ */
+export const QUESTIONS_PER_MANCHE = 1;
 export const INTER_QUESTION_DELAY_MS = 5_000;
 
 export interface PlayableOption {
@@ -56,4 +65,24 @@ export function calculateScore(
 /** Key used for case-insensitive nickname uniqueness inside a game. */
 export function nicknameKey(nickname: string): string {
   return nickname.normalize('NFKC').toLowerCase();
+}
+
+/**
+ * Survival: lives remaining after a question. A wrong answer or a timeout (anything but a correct
+ * answer) costs one life, floored at 0. A correct answer keeps the current lives.
+ */
+export function livesAfterQuestion(currentLives: number, isCorrect: boolean): number {
+  if (isCorrect) return currentLives;
+  return Math.max(0, currentLives - 1);
+}
+
+/** Survival: true when the round ends the game (<= SURVIVAL_PODIUM_THRESHOLD survivors). */
+export function isSurvivalPodiumReached(survivorCount: number): boolean {
+  return survivorCount <= SURVIVAL_PODIUM_THRESHOLD;
+}
+
+/** Survival: true when `questionIndex` (0-based) closes a manche of `questionsPerManche` questions. */
+export function isMancheEnd(questionIndex: number, questionsPerManche: number = QUESTIONS_PER_MANCHE): boolean {
+  if (questionsPerManche <= 0) return true;
+  return (questionIndex + 1) % questionsPerManche === 0;
 }

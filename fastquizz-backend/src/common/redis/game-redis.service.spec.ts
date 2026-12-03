@@ -113,6 +113,8 @@ describe('GameRedisService', () => {
         roomId: null,
         maxPlayers: 500,
         startedAt: null,
+      mode: 'classic',
+      survivalLives: 3,
       });
     });
 
@@ -163,8 +165,8 @@ describe('GameRedisService', () => {
       expect(result).toBe('OK');
       const args = mockClient.eval.mock.calls[0];
       expect(args[0]).toContain('HSETNX');
-      expect(args.slice(1, 9)).toEqual([
-        7,
+      expect(args.slice(1, 10)).toEqual([
+        8,
         'game:123456:state',
         'game:123456:nicknames',
         'game:123456:players',
@@ -172,9 +174,12 @@ describe('GameRedisService', () => {
         'game:123456:streaks',
         'game:123456:correct',
         'game:123456:connected',
+        'game:123456:lives',
       ]);
-      expect(args[9]).toBe('alice');
-      expect(args[10]).toBe('p1');
+      expect(args[10]).toBe('alice');
+      expect(args[11]).toBe('p1');
+      // Classic (no state) -> default lives 0, written atomically by the script.
+      expect(args[15]).toBe('0');
     });
 
     it.each(['NICKNAME_TAKEN', 'ROOM_FULL', 'GAME_ALREADY_STARTED', 'GAME_NOT_FOUND'])(
@@ -195,6 +200,7 @@ describe('GameRedisService', () => {
           [null, '2'],
           [null, '3'],
           [null, '1'],
+          [null, '2'],
         ]),
       );
 
@@ -206,16 +212,17 @@ describe('GameRedisService', () => {
         streak: 2,
         correctAnswersCount: 3,
         connected: true,
+        lives: 2,
       });
     });
 
     it('returns null for an unknown player', async () => {
-      mockClient.pipeline.mockReturnValue(createPipelineMock([[null, null], [null, null], [null, null], [null, null], [null, null]]));
+      mockClient.pipeline.mockReturnValue(createPipelineMock([[null, null], [null, null], [null, null], [null, null], [null, null], [null, null]]));
       expect(await service.getPlayer('123456', 'unknown')).toBeNull();
     });
 
     it('throws instead of swallowing a pipeline command error', async () => {
-      mockClient.pipeline.mockReturnValue(createPipelineMock([[new Error('boom'), null], [null, null], [null, null], [null, null], [null, null]]));
+      mockClient.pipeline.mockReturnValue(createPipelineMock([[new Error('boom'), null], [null, null], [null, null], [null, null], [null, null], [null, null]]));
       await expect(service.getPlayer('123456', 'p1')).rejects.toThrow('boom');
     });
 
@@ -233,14 +240,15 @@ describe('GameRedisService', () => {
           [null, { p1: '1', p2: '0' }],
           [null, { p1: '1', p2: '0' }],
           [null, { p1: '1', p2: '0' }],
+          [null, { p1: '3', p2: '2' }],
         ]),
       );
 
       const players = await service.getAllPlayers('123456');
 
       expect(players.map((p) => p.id)).toEqual(['p1', 'p2']);
-      expect(players[0]).toMatchObject({ score: 700, streak: 1, correctAnswersCount: 1, connected: true });
-      expect(players[1]).toMatchObject({ score: 0, streak: 0, correctAnswersCount: 0, connected: false });
+      expect(players[0]).toMatchObject({ score: 700, streak: 1, correctAnswersCount: 1, connected: true, lives: 3 });
+      expect(players[1]).toMatchObject({ score: 0, streak: 0, correctAnswersCount: 0, connected: false, lives: 2 });
     });
   });
 
@@ -413,6 +421,7 @@ describe('GameRedisService', () => {
           'game:123456:streaks',
           'game:123456:correct',
           'game:123456:connected',
+          'game:123456:lives',
           'game:123456:nicknames',
           'game:123456:host_token',
           'game:123456:question_timer',

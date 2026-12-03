@@ -14,6 +14,9 @@
     playerFeedback,
     playerQuestionResults,
     playerAnswerStatus,
+    playerManche,
+    playerLives,
+    playerMode,
     playerPodium,
     playerTimeRemaining,
     playerGameStartingCountdown,
@@ -31,6 +34,7 @@
     flashMessage,
   } from '$lib/stores';
   import { getColorConfig, getShapeSvg } from '$lib/types';
+  import { isPlayerAlive, livesLabel, mancheEntryFor } from '$lib/utils/survival';
   import { pageTitle } from '$lib/brand';
   import BrandLogo from '$lib/components/BrandLogo.svelte';
 
@@ -92,6 +96,12 @@
   $: timeLimitMs = $playerQuestion ? $playerQuestion.timeLimit * 1000 : 0;
   $: startingCountdown = $playerGameStartingCountdown;
   $: interQuestionCountdown = $playerInterQuestionCountdown;
+  // Survival (T-027): the local player's lives / eliminated status. Only relevant in survival mode.
+  $: survivalMode = $playerMode === 'survival';
+  $: lives = $playerLives;
+  $: alive = isPlayerAlive({ lives });
+  $: manche = $playerManche;
+  $: myMancheEntry = mancheEntryFor(manche, $playerId);
 
   function handleAnswer(optionId: string) {
     if ($canAnswer) {
@@ -153,6 +163,18 @@
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          {#if survivalMode}
+            {#if !alive}
+              <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-gray-700/40 text-gray-400 text-xs font-semibold" title="Éliminé">
+                <span aria-hidden="true">💀</span><span class="hidden sm:inline">Éliminé</span>
+              </div>
+            {:else if lives > 0}
+              <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-red-500/15 text-red-300 text-xs font-semibold" title={livesLabel(lives)} aria-label={livesLabel(lives)}>
+                <span aria-hidden="true">❤️</span>{lives}
+              </div>
+            {/if}
+          {/if}
+
           {#if $playerStreak > 0}
             <div class="flex items-center gap-1 px-2 py-1 rounded-full bg-amber-400/15 text-amber-300 text-xs font-semibold" aria-label="Série de {$playerStreak}">
               <span aria-hidden="true">🔥</span>{$playerStreak}
@@ -340,6 +362,33 @@
       <!-- Question Results / Feedback: every player, answered or not -->
       {:else if $showQuestionResults}
         <div class="animate-fade-in max-w-xl mx-auto">
+          <!-- Survival (T-027): end-of-round result for this player -->
+          {#if manche}
+            <div class="card mb-4 sm:mb-6 overflow-hidden {myMancheEntry && myMancheEntry.lives <= 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-gray-900 border-gray-800'}">
+              <div class="p-4 sm:p-5 flex items-center gap-4">
+                <div class="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center {myMancheEntry && myMancheEntry.lives <= 0 ? 'bg-red-500/20' : 'bg-green-500/20'}">
+                  {#if myMancheEntry && myMancheEntry.lives <= 0}
+                    <svg class="w-7 h-7 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  {:else}
+                    <svg class="w-7 h-7 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                  {/if}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-lg font-semibold {myMancheEntry && myMancheEntry.lives <= 0 ? 'text-red-300' : 'text-green-300'}">
+                    {myMancheEntry && myMancheEntry.lives <= 0 ? 'Éliminé' : 'Vous survivez !'}
+                  </p>
+                  <p class="text-sm text-gray-400">
+                    {myMancheEntry ? `${livesLabel(myMancheEntry.lives)} restante${myMancheEntry.lives > 1 ? 's' : ''} · ${manche.survivorCount} survivant${manche.survivorCount > 1 ? 's' : ''}` : `${manche.survivorCount} survivant${manche.survivorCount > 1 ? 's' : ''}`}
+                  </p>
+                </div>
+              </div>
+            </div>
+          {/if}
+
           <!-- Auto-advance countdown -->
           {#if interQuestionCountdown > 0}
             <div class="mb-4 sm:mb-6 p-4 bg-primary-500/10 border border-primary-500/30 rounded-xl animate-pulse">
