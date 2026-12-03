@@ -25,6 +25,8 @@
   }> = [];
   let isLoading = true;
   let error: string | null = null;
+  // Launch modal (T-027): pick the game mode before the room is created.
+  let launchModal: { quizId: string; quizTitle: string; mode: 'classic' | 'survival' } | null = null;
   let roomModal: { pin: string; quizId: string; quizTitle: string; joinUrl: string } | null = null;
 
   async function loadQuizzes() {
@@ -52,8 +54,9 @@
     goto('/admin/quiz-builder');
   }
 
-  function handlePlayQuiz(quizId: string) {
-    handleCreateRoom(quizId);
+  function handlePlayQuiz(quiz: { id: string; title: string }) {
+    // Open the launch modal so the host picks the mode before the room is created.
+    launchModal = { quizId: quiz.id, quizTitle: quiz.title, mode: 'classic' };
   }
 
   function handleEditQuiz(quizId: string) {
@@ -80,9 +83,9 @@
     }
   }
 
-  async function handleCreateRoom(quizId: string) {
+  async function handleCreateRoom(quizId: string, mode: 'classic' | 'survival' = 'classic') {
     try {
-      const result = await api.games.createRoom(quizId);
+      const result = await api.games.createRoom(quizId, mode);
       // ADR 0001 §3: the hostToken goes to localStorage only, never into a URL.
       storeHostToken(result.pin, result.hostToken);
       const joinUrl = `${window.location.origin}/player/join?code=${encodeURIComponent(result.pin)}`;
@@ -90,6 +93,17 @@
     } catch (err: any) {
       error = err.message || 'Erreur lors de la création du salon';
     }
+  }
+
+  async function confirmLaunch() {
+    if (!launchModal) return;
+    const { quizId, mode } = launchModal;
+    launchModal = null;
+    await handleCreateRoom(quizId, mode);
+  }
+
+  function closeLaunchModal() {
+    launchModal = null;
   }
 
   function openLobby() {
@@ -104,7 +118,9 @@
   }
 
   function handleWindowKeydown(event: KeyboardEvent) {
-    if (roomModal && event.key === 'Escape') closeRoomModal();
+    if (event.key !== 'Escape') return;
+    if (launchModal) closeLaunchModal();
+    else if (roomModal) closeRoomModal();
   }
 
   function selectInput(event: Event) {
@@ -264,7 +280,7 @@
 
                   <div class="flex items-center gap-1">
                       <button
-                        on:click={() => handlePlayQuiz(quiz.id)}
+                        on:click={() => handlePlayQuiz(quiz)}
                         class="btn-primary flex-1 text-sm px-3"
                       >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -332,6 +348,59 @@
       {/if}
     </div>
   </main>
+
+  <!-- Launch Modal (mode selection, T-027) -->
+  {#if launchModal}
+    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 animate-fade-in">
+      <div class="absolute inset-0 bg-gray-950/60" role="presentation" on:click={closeLaunchModal} />
+      <div
+        class="relative bg-white rounded-t-3xl sm:rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 animate-slide-up max-h-[90dvh] overflow-y-auto"
+        style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom));"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="launch-modal-title"
+      >
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="launch-modal-title" class="font-display font-semibold text-lg text-gray-900">Lancer une partie</h3>
+          <button on:click={closeLaunchModal} class="btn-icon btn-ghost -mr-2 text-gray-400" aria-label="Fermer">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <p class="text-sm text-gray-500 mb-4 truncate">{launchModal.quizTitle}</p>
+
+        <fieldset class="mb-6">
+          <legend class="font-semibold text-gray-900 mb-3">Mode de jeu</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors {launchModal.mode === 'classic' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:border-gray-300'}">
+              <input type="radio" name="launch-mode" value="classic" bind:group={launchModal.mode} class="mt-1 w-4 h-4 text-primary-600 focus:ring-primary-500" />
+              <span class="min-w-0">
+                <span class="block font-semibold text-gray-900">Classique</span>
+                <span class="block text-sm text-gray-500">Score par bonne réponse. Podium à la fin du quiz.</span>
+              </span>
+            </label>
+            <label class="flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-colors {launchModal.mode === 'survival' ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:border-gray-300'}">
+              <input type="radio" name="launch-mode" value="survival" bind:group={launchModal.mode} class="mt-1 w-4 h-4 text-primary-600 focus:ring-primary-500" />
+              <span class="min-w-0">
+                <span class="block font-semibold text-gray-900">Survie</span>
+                <span class="block text-sm text-gray-500">3 vies par joueur. Une erreur coûte une vie. Le dernier survivant gagne.</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-col-reverse sm:flex-row gap-2">
+          <button on:click={closeLaunchModal} class="btn-ghost sm:flex-1">
+            Annuler
+          </button>
+          <button on:click={confirmLaunch} class="btn-primary sm:flex-1">
+            Créer le salon
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
 
   <!-- Room Modal -->
   {#if roomModal}

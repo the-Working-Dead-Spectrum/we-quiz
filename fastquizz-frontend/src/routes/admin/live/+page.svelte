@@ -9,6 +9,8 @@
     hostPlayerCount,
     hostCurrentQuestion,
     hostQuestionResults,
+    hostManche,
+    hostMode,
     hostPodium,
     hostAnswerCount,
     hostTimeRemaining,
@@ -19,6 +21,7 @@
   } from '$lib/stores';
   import { authStore } from '$lib/stores/auth';
   import { getColorConfig, getShapeSvg } from '$lib/types';
+  import { livesLabel } from '$lib/utils/survival';
   import { pageTitle } from '$lib/brand';
   import BrandLogo from '$lib/components/BrandLogo.svelte';
 
@@ -75,6 +78,8 @@
     : 0;
   $: isLastQuestion = $hostGameStore.questionCount > 0 && questionNumber >= $hostGameStore.questionCount;
   $: interQuestionCountdown = $hostInterQuestionCountdown;
+  $: isSurvival = $hostMode === 'survival';
+  $: manche = $hostManche;
 
   let showStartBanner = false;
   let lastStatus: string | null = null;
@@ -182,6 +187,11 @@
           <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-800 border border-gray-700 tabular-nums" aria-label="{$hostPlayerCount} joueurs">
             <span aria-hidden="true">👥</span> {$hostPlayerCount}
           </span>
+          {#if isSurvival}
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/15 text-red-300 border border-red-500/30" title="Mode Survie">
+              <span aria-hidden="true">❤️</span> Survie
+            </span>
+          {/if}
           <button on:click={handleLogout} class="btn-ghost text-gray-300 hover:bg-gray-800 text-sm px-2 sm:px-3" aria-label="Déconnexion">
             <svg class="w-5 h-5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -396,6 +406,45 @@
               </div>
             </div>
 
+            <!-- Survival (T-027): end-of-round survivors / eliminated -->
+            {#if isSurvival && manche}
+              <div class="card bg-gray-900 border-gray-800 mb-4 sm:mb-6 overflow-hidden animate-fade-in">
+                <div class="p-4 border-b border-gray-800 flex items-center justify-between">
+                  <h3 class="font-semibold flex items-center gap-2">
+                    <span aria-hidden="true">🏁</span> Fin de manche
+                  </h3>
+                  <span class="text-sm text-gray-400 tabular-nums">{manche.survivorCount} survivant{manche.survivorCount > 1 ? 's' : ''}</span>
+                </div>
+                {#if manche.eliminated.length > 0}
+                  <div class="p-3 sm:p-4 bg-red-500/5">
+                    <p class="text-xs uppercase tracking-wide text-red-300 mb-2">Éliminés</p>
+                    <ul class="flex flex-wrap gap-2">
+                      {#each manche.eliminated as entry (entry.playerId)}
+                        <li class="inline-flex items-center gap-1.5 rounded-full bg-gray-800 px-3 py-1 text-sm text-gray-400 line-through">
+                          <span aria-hidden="true">💀</span> {entry.nickname}
+                        </li>
+                      {/each}
+                    </ul>
+                  </div>
+                {/if}
+                <div class="p-3 sm:p-4">
+                  <p class="text-xs uppercase tracking-wide text-green-300 mb-2">Survivants</p>
+                  {#if manche.survivors.length > 0}
+                    <ul class="flex flex-wrap gap-2">
+                      {#each manche.survivors as entry (entry.playerId)}
+                        <li class="inline-flex items-center gap-1.5 rounded-full bg-gray-800 px-3 py-1 text-sm font-medium">
+                          <span aria-hidden="true">❤️</span> {entry.nickname}
+                          <span class="text-xs text-red-300 tabular-nums">{livesLabel(entry.lives)}</span>
+                        </li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p class="text-sm text-gray-500">Aucun survivant — le meilleur score l'emporte.</p>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+
             <!-- Leaderboard -->
             <div class="card bg-gray-900 border-gray-800">
               <div class="p-4 border-b border-gray-800 flex items-center justify-between">
@@ -409,6 +458,11 @@
                       {entry.rank}
                     </span>
                     <p class="flex-1 min-w-0 font-medium truncate">{entry.nickname}</p>
+                    {#if isSurvival}
+                      <span class="shrink-0 text-xs tabular-nums {entry.lives > 0 ? 'text-red-300' : 'text-gray-500 line-through'}" title={livesLabel(entry.lives)}>
+                        {entry.lives > 0 ? `❤️ ${entry.lives}` : '💀'}
+                      </span>
+                    {/if}
                     <span class="shrink-0 font-display font-semibold tabular-nums {index < 3 ? 'text-amber-300' : 'text-gray-200'}">{entry.score} pts</span>
                   </li>
                 {/each}

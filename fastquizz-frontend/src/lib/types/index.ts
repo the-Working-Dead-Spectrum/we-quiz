@@ -74,6 +74,8 @@ export interface PlayerPublic {
   correctAnswersCount: number;
   connected: boolean;
   joinedAt: number;
+  /** Survival mode only: remaining lives (0 = eliminated). */
+  lives: number;
 }
 
 export interface LeaderboardEntry {
@@ -82,6 +84,8 @@ export interface LeaderboardEntry {
   score: number;
   rank: number;
   correctAnswersCount: number;
+  /** Survival mode only: remaining lives (0 = eliminated). */
+  lives: number;
 }
 
 export interface QuestionOption {
@@ -94,6 +98,7 @@ export interface QuestionOption {
 export interface HostCreateGamePayload {
   quizId: string;
   shareToken?: string;
+  mode?: 'classic' | 'survival';
 }
 
 export interface HostJoinGamePayload {
@@ -155,6 +160,7 @@ export interface HostGameCreatedEvent {
   quizTitle: string;
   questionCount: number;
   hostToken: string;
+  mode: 'classic' | 'survival';
 }
 
 export interface GameStateChangedEvent {
@@ -163,6 +169,7 @@ export interface GameStateChangedEvent {
   questionCount: number;
   timeRemaining: number;
   players: PlayerPublic[];
+  mode: 'classic' | 'survival';
 }
 
 export interface LobbyPlayerJoinedEvent {
@@ -189,6 +196,7 @@ export interface PlayerJoinedEvent {
   quizTitle: string;
   questionCount: number;
   players: PlayerPublic[];
+  mode: 'classic' | 'survival';
 }
 
 export interface PlayerStateSyncEvent {
@@ -246,6 +254,13 @@ export interface GamePodiumEvent {
   finalLeaderboard: LeaderboardEntry[];
 }
 
+// T-027 Mode Survie — end of a round (manche): survivors / eliminated, in rank order.
+export interface MancheTermineeEvent {
+  survivors: LeaderboardEntry[];
+  eliminated: LeaderboardEntry[];
+  survivorCount: number;
+}
+
 // ADR 0001 §9 — error codes (`MAX_RECONNECT` is client-side only)
 export type ErrorCode =
   | 'VALIDATION_ERROR'
@@ -287,6 +302,7 @@ export interface ServerEventMap {
   'question:ended': QuestionEndedEvent;
   'player:feedback': PlayerFeedbackEvent;
   'game:podium': GamePodiumEvent;
+  'manche:terminee': MancheTermineeEvent;
   error: ErrorEvent;
 }
 

@@ -147,10 +147,10 @@ export const api = {
   // Games
   games: {
     // ADR 0001 §10. The returned hostToken must go to localStorage only, never to a URL.
-    createRoom: (quizId: string) =>
+    createRoom: (quizId: string, mode?: 'classic' | 'survival') =>
       fetchJson<CreateGameResponse>('/games', {
         method: 'POST',
-        body: JSON.stringify({ quizId }),
+        body: JSON.stringify(mode ? { quizId, mode } : { quizId }),
       }),
 
     getRoom: (code: string) =>

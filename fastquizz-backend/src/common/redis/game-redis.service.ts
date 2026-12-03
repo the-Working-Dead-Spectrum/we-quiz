@@ -16,6 +16,8 @@ export interface GameState {
   roomId: string | null; // null for games created without a Room (WS host:create_game)
   maxPlayers: number;
   startedAt: number | null; // epoch ms of question 0
+  mode: 'classic' | 'survival';
+  survivalLives: number;
 }
 
 export interface CreateGameStateInput {
@@ -26,6 +28,8 @@ export interface CreateGameStateInput {
   roomId: string | null;
   maxPlayers: number;
   hostToken: string;
+  mode?: 'classic' | 'survival';
+  survivalLives?: number;
 }
 
 export interface PlayerData {
@@ -36,6 +40,7 @@ export interface PlayerData {
   correctAnswersCount: number;
   connected: boolean;
   joinedAt: number;
+  lives: number;
 }
 
 /** Immutable part of a player, stored as JSON. Counters live in dedicated structures (atomic updates). */
@@ -78,9 +83,9 @@ const DEFAULT_MAX_PLAYERS = 500;
 
 /**
  * Atomic player join: status check, capacity check, case-insensitive nickname uniqueness (HSETNX),
- * then creation of the player profile and counters.
- * KEYS: state, nicknames, players, leaderboard, streaks, correct, connected
- * ARGV: nicknameKey, playerId, profileJson, ttlSeconds, defaultMaxPlayers
+ * then creation of the player profile, counters and (survival) initial lives.
+ * KEYS: state, nicknames, players, leaderboard, streaks, correct, connected, lives
+ * ARGV: nicknameKey, playerId, profileJson, ttlSeconds, defaultMaxPlayers, defaultLives
  */
 const ADD_PLAYER_SCRIPT = `
 local status = redis.call('HGET', KEYS[1], 'status')
@@ -94,7 +99,8 @@ redis.call('ZADD', KEYS[4], 0, ARGV[2])
 redis.call('HSET', KEYS[5], ARGV[2], '0')
 redis.call('HSET', KEYS[6], ARGV[2], '0')
 redis.call('HSET', KEYS[7], ARGV[2], '1')
-for i = 2, 7 do redis.call('EXPIRE', KEYS[i], ARGV[4]) end
+redis.call('HSET', KEYS[8], ARGV[2], ARGV[6])
+for i = 2, 8 do redis.call('EXPIRE', KEYS[i], ARGV[4]) end
 return 'OK'
 `;
 
@@ -127,6 +133,24 @@ elseif status ~= ARGV[1] then
 end
 if ARGV[2] ~= '' and redis.call('HGET', KEYS[1], 'currentQuestionIndex') ~= ARGV[2] then return 0 end
 for i = 3, #ARGV, 2 do redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1]) end
+return 1
+`;
+
+/**
+ * Decrements the life counter of every player who did not answer correctly (wrong answer or
+ * timeout), floored at 0. Only called at question end in survival mode; eliminations themselves
+ * happen at the end of the round (manche).
+ * KEYS: lives ; ARGV: playerId, isCorrect ('1' | '0'), ...
+ */
+const DECREMENT_LIVES_SCRIPT = `
+for i = 1, #ARGV, 2 do
+  if ARGV[i + 1] == '0' then
+    local lives = tonumber(redis.call('HGET', KEYS[1], ARGV[i])) or 0
+    if lives > 0 then
+      redis.call('HSET', KEYS[1], ARGV[i], lives - 1)
+    end
+  end
+end
 return 1
 `;
 
@@ -233,6 +257,10 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
     return `game:${pin}:correct`;
   }
 
+  private gameLivesKey(pin: string): string {
+    return `game:${pin}:lives`;
+  }
+
   private gameConnectedKey(pin: string): string {
     return `game:${pin}:connected`;
   }
@@ -312,6 +340,8 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       roomId: input.roomId ?? '',
       maxPlayers: input.maxPlayers.toString(),
       createdAt: Date.now().toString(),
+      mode: input.mode ?? 'classic',
+      survivalLives: (input.survivalLives ?? 3).toString(),
     });
     pipeline.expire(this.gameStateKey(pin), GAME_TTL_SECONDS);
     pipeline.set(this.gameHostTokenKey(pin), input.hostToken, 'EX', GAME_TTL_SECONDS);
@@ -335,6 +365,8 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       roomId: data.roomId ? data.roomId : null,
       maxPlayers: toInt(data.maxPlayers, DEFAULT_MAX_PLAYERS),
       startedAt: data.startedAt ? toInt(data.startedAt, 0) : null,
+      mode: (data.mode as 'classic' | 'survival') ?? 'classic',
+      survivalLives: toInt(data.survivalLives, 3),
     };
   }
 
@@ -375,9 +407,13 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
   // ========== PLAYER MANAGEMENT ==========
   /** Atomic join (see ADD_PLAYER_SCRIPT). `nicknameKey` is the lower-cased nickname. */
   async addPlayer(pin: string, profile: PlayerProfile, nicknameKey: string): Promise<AddPlayerResult> {
+    // Survival: every player starts with the configured number of lives (classic -> 0). Read before
+    // the atomic script so the player row and its lives are written together (no crash window).
+    const state = await this.getGameState(pin);
+    const defaultLives = state?.mode === 'survival' ? state.survivalLives : 0;
     const result = await this.client.eval(
       ADD_PLAYER_SCRIPT,
-      7,
+      8,
       this.gameStateKey(pin),
       this.gameNicknamesKey(pin),
       this.gamePlayersKey(pin),
@@ -385,11 +421,13 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       this.gameStreaksKey(pin),
       this.gameCorrectKey(pin),
       this.gameConnectedKey(pin),
+      this.gameLivesKey(pin),
       nicknameKey,
       profile.id,
       JSON.stringify(profile),
       GAME_TTL_SECONDS,
       DEFAULT_MAX_PLAYERS,
+      String(defaultLives),
     );
     return result as AddPlayerResult;
   }
@@ -403,6 +441,7 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
     pipeline.hdel(this.gameCorrectKey(pin), playerId);
     pipeline.hdel(this.gameConnectedKey(pin), playerId);
     pipeline.hdel(this.gameNicknamesKey(pin), nicknameKey);
+    pipeline.hdel(this.gameLivesKey(pin), playerId);
     await pipeline.exec();
   }
 
@@ -414,8 +453,9 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       .hget(this.gameStreaksKey(pin), playerId)
       .hget(this.gameCorrectKey(pin), playerId)
       .hget(this.gameConnectedKey(pin), playerId)
+      .hget(this.gameLivesKey(pin), playerId)
       .exec();
-    const [profileJson, score, streak, correct, connected] = unwrapPipeline(results) as Array<string | null>;
+    const [profileJson, score, streak, correct, connected, lives] = unwrapPipeline(results) as Array<string | null>;
     if (!profileJson) return null;
 
     const profile = JSON.parse(profileJson) as PlayerProfile;
@@ -427,6 +467,7 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       streak: toInt(streak, 0),
       correctAnswersCount: toInt(correct, 0),
       connected: connected === '1',
+      lives: toInt(lives, 0),
     };
   }
 
@@ -439,10 +480,12 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       .hgetall(this.gameStreaksKey(pin))
       .hgetall(this.gameCorrectKey(pin))
       .hgetall(this.gameConnectedKey(pin))
+      .hgetall(this.gameLivesKey(pin))
       .exec();
-    const [profiles, scoresFlat, streaks, correct, connected] = unwrapPipeline(results) as [
+    const [profiles, scoresFlat, streaks, correct, connected, lives] = unwrapPipeline(results) as [
       Record<string, string> | null,
       string[] | null,
+      Record<string, string> | null,
       Record<string, string> | null,
       Record<string, string> | null,
       Record<string, string> | null,
@@ -464,6 +507,7 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
         streak: toInt(streaks?.[profile.id], 0),
         correctAnswersCount: toInt(correct?.[profile.id], 0),
         connected: connected?.[profile.id] === '1',
+        lives: toInt(lives?.[profile.id], 0),
       }))
       .sort((a, b) => a.joinedAt - b.joinedAt);
   }
@@ -504,6 +548,21 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
     transaction.expire(this.gameStreaksKey(pin), GAME_TTL_SECONDS);
     transaction.expire(this.gameCorrectKey(pin), GAME_TTL_SECONDS);
     await transaction.exec();
+  }
+
+  /**
+   * Survival: decrements the life counter of every player who did not answer correctly (wrong
+   * answer or timeout), floored at 0, in one atomic script. Eliminations happen at the end of the
+   * round (manche), never here.
+   */
+  async decrementSurvivalLives(pin: string, outcomes: QuestionOutcome[]): Promise<void> {
+    if (outcomes.length === 0) return;
+    const args: string[] = [];
+    for (const outcome of outcomes) {
+      args.push(outcome.playerId, outcome.isCorrect ? '1' : '0');
+    }
+    await this.client.eval(DECREMENT_LIVES_SCRIPT, 1, this.gameLivesKey(pin), ...args);
+    await this.client.expire(this.gameLivesKey(pin), GAME_TTL_SECONDS);
   }
 
   // ========== LEADERBOARD ==========
@@ -654,6 +713,7 @@ export class GameRedisService implements OnModuleInit, OnModuleDestroy {
       this.gameStreaksKey(pin),
       this.gameCorrectKey(pin),
       this.gameConnectedKey(pin),
+      this.gameLivesKey(pin),
       this.gameNicknamesKey(pin),
       this.gameHostTokenKey(pin),
       this.gameQuestionTimerKey(pin),

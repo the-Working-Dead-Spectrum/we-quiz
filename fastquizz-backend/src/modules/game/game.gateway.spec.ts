@@ -28,11 +28,15 @@ const baseState: GameState = {
   roomId: null,
   maxPlayers: 500,
   startedAt: null,
+      mode: 'classic',
+      survivalLives: 3,
 };
 const stateWith = (overrides: Partial<GameState>): GameState => ({ ...baseState, ...overrides });
 
-const alice: PlayerData = { id: 'p1', nickname: 'Alice', score: 0, streak: 0, correctAnswersCount: 0, connected: true, joinedAt: 1 };
-const bob: PlayerData = { id: 'p2', nickname: 'Bob', score: 0, streak: 3, correctAnswersCount: 0, connected: true, joinedAt: 2 };
+const alice: PlayerData = { id: 'p1', nickname: 'Alice', score: 0, streak: 0, correctAnswersCount: 0, connected: true,
+      lives: 3, joinedAt: 1 };
+const bob: PlayerData = { id: 'p2', nickname: 'Bob', score: 0, streak: 3, correctAnswersCount: 0, connected: true,
+      lives: 3, joinedAt: 2 };
 
 const playableQuestion = (): GameQuestion => ({
   id: 'q1',
@@ -92,6 +96,7 @@ describe('GameGateway', () => {
       getAnswerCount: jest.fn().mockResolvedValue(0),
       getAnswerDistribution: jest.fn().mockResolvedValue({}),
       applyQuestionResults: jest.fn().mockResolvedValue(undefined),
+      decrementSurvivalLives: jest.fn().mockResolvedValue(undefined),
       getLeaderboard: jest.fn().mockResolvedValue([]),
       getPlayerRank: jest.fn().mockResolvedValue(1),
       hasPlayerAnswered: jest.fn().mockResolvedValue(false),
@@ -169,13 +174,14 @@ describe('GameGateway', () => {
       await gateway.handleHostCreateGame(host, { quizId: 'quiz-1' });
 
       expect(eventNames(host)).toEqual(['host:game_created', 'game:state_changed', 'lobby:timer']);
-      expect(messages(host)[0].data).toEqual({ pin: PIN, quizTitle: 'Quiz', questionCount: 2, hostToken: HOST_TOKEN });
+      expect(messages(host)[0].data).toEqual({ pin: PIN, quizTitle: 'Quiz', questionCount: 2, hostToken: HOST_TOKEN, mode: 'classic' });
       expect(messages(host)[1].data).toEqual({
         status: 'LOBBY',
         currentQuestionIndex: -1,
         questionCount: 2,
         timeRemaining: 0,
         players: [],
+        mode: 'classic',
       });
       expect(messages(host)[2].data).toEqual({ remaining: 59_000 });
       expect(redis.setLobbyTimer).toHaveBeenCalledWith(PIN, 59_000);
@@ -288,13 +294,10 @@ describe('GameGateway', () => {
       expect((gateway as any).lobbyTimers.has(PIN)).toBe(true);
       redis.getPlayerCount.mockResolvedValue(1);
 
-      await gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
-
-      expect(redis.compareAndSetState).toHaveBeenCalledWith(
-        PIN,
-        { status: 'LOBBY' },
-        { status: 'QUESTION_ACTIVE', currentQuestionIndex: 0, questionStartTime: 1_000_000, startedAt: 1_000_000 },
-      );
+      const start = gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      await jest.advanceTimersByTimeAsync(3_000);
+      await start;
+      expect((gateway as any).questionTimers.size).toBe(1);
       expect((gateway as any).lobbyTimers.has(PIN)).toBe(false);
       expect(redis.clearLobbyTimer).toHaveBeenCalledWith(PIN);
       expect(gameService.markGameStarted).toHaveBeenCalled();
@@ -312,8 +315,8 @@ describe('GameGateway', () => {
           { id: OPTION_BLUE, text: 'B', colorIndex: 1 },
           { id: OPTION_YELLOW, text: 'C', colorIndex: 2 },
         ],
-        questionStartTime: 1_000_000,
-        serverTime: 1_000_000,
+        questionStartTime: 1_003_000,
+        serverTime: 1_003_000,
       });
       expect(JSON.stringify(started)).not.toContain('isCorrect');
     });
@@ -363,8 +366,8 @@ describe('GameGateway', () => {
       expect(redis.compareAndSetState).toHaveBeenCalledWith(PIN, { status: 'NOT_PODIUM' }, { status: 'PODIUM' });
       const podium = lastData(host, 'game:podium');
       expect(podium.finalLeaderboard).toEqual([
-        { playerId: 'p2', nickname: 'Bob', score: 900, rank: 1, correctAnswersCount: 0 },
-        { playerId: 'p1', nickname: 'Alice', score: 400, rank: 2, correctAnswersCount: 0 },
+        { playerId: 'p2', nickname: 'Bob', score: 900, rank: 1, correctAnswersCount: 0, lives: 3 },
+        { playerId: 'p1', nickname: 'Alice', score: 400, rank: 2, correctAnswersCount: 0, lives: 3 },
       ]);
       expect(podium.podium).toHaveLength(2);
       expect(gameService.finalizeGame).toHaveBeenCalledWith(PIN, expect.any(Object), podium.finalLeaderboard);
@@ -597,7 +600,10 @@ describe('GameGateway', () => {
       const aliceSocket = bindPlayer('p1');
       const bobSocket = bindPlayer('p2', '6fa459ea-ee8a-4ca4-894e-db77e160355e');
       redis.getPlayerCount.mockResolvedValue(2);
-      await gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      const start = gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      await jest.advanceTimersByTimeAsync(3_000);
+      await start;
+      expect((gateway as any).questionTimers.size).toBe(1);
 
       redis.getGameState.mockResolvedValue(stateWith({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
       redis.getAllAnswers.mockResolvedValue([
@@ -639,8 +645,8 @@ describe('GameGateway', () => {
         correctOptionId: OPTION_RED,
         answerDistribution: { [OPTION_YELLOW]: 0, [OPTION_RED]: 1, [OPTION_BLUE]: 0 },
         leaderboard: [
-          { playerId: 'p1', nickname: 'Alice', score: 875, rank: 1, correctAnswersCount: 1 },
-          { playerId: 'p2', nickname: 'Bob', score: 0, rank: 2, correctAnswersCount: 0 },
+          { playerId: 'p1', nickname: 'Alice', score: 875, rank: 1, correctAnswersCount: 1, lives: 3 },
+          { playerId: 'p2', nickname: 'Bob', score: 0, rank: 2, correctAnswersCount: 0, lives: 3 },
         ],
       });
       expect(eventNames(host)).not.toContain('player:feedback');
@@ -687,6 +693,137 @@ describe('GameGateway', () => {
     });
   });
 
+  describe('survival mode', () => {
+    const survivalState = (overrides: Partial<GameState> = {}): GameState =>
+      stateWith({ mode: 'survival', survivalLives: 3, ...overrides });
+
+    const startSurvivalQuestion = async (host: MockSocket): Promise<void> => {
+      redis.getPlayerCount.mockResolvedValue(2);
+      const start = gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      await jest.advanceTimersByTimeAsync(3_000);
+      await start;
+      expect((gateway as any).questionTimers.size).toBe(1);
+      host.send.mockClear();
+    };
+
+    it('decrements a life on a wrong answer / timeout at question end (never during)', async () => {
+      const host = await joinAsHost(survivalState());
+      redis.getGameState.mockResolvedValue(survivalState());
+      const aliceSocket = bindPlayer('p1');
+      const bobSocket = bindPlayer('p2', '6fa459ea-ee8a-4ca4-894e-db77e160355e');
+      await startSurvivalQuestion(host);
+
+      redis.getGameState.mockResolvedValue(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getAllAnswers.mockResolvedValue([
+        { playerId: 'p1', optionId: OPTION_RED, submittedAt: 1, timeElapsed: 5000, isCorrect: true, pointsEarned: 875 },
+      ]);
+      redis.getAllPlayers.mockResolvedValue([{ ...alice, score: 875 }, { ...bob, lives: 2 }]);
+      redis.getAnswerDistribution.mockResolvedValue({ [OPTION_YELLOW]: 0, [OPTION_RED]: 1, [OPTION_BLUE]: 0 });
+      redis.applyQuestionResults.mockImplementation(async () => {
+        redis.getAllPlayers.mockResolvedValue([{ ...alice, score: 875 }, { ...bob, lives: 2 }]);
+        redis.getLeaderboard.mockResolvedValue([
+          { playerId: 'p1', score: 875, rank: 1 },
+          { playerId: 'p2', score: 0, rank: 2 },
+        ]);
+      });
+      aliceSocket.send.mockClear();
+      bobSocket.send.mockClear();
+
+      await jest.advanceTimersByTimeAsync(20_000);
+
+      expect(redis.decrementSurvivalLives).toHaveBeenCalledWith(PIN, [
+        { playerId: 'p1', isCorrect: true, pointsEarned: 0 },
+        { playerId: 'p2', isCorrect: false, pointsEarned: 0 },
+      ]);
+      expect(redis.compareAndSetState).toHaveBeenCalledWith(
+        PIN,
+        { status: 'QUESTION_ACTIVE', questionIndex: 0 },
+        { status: 'QUESTION_RESULT' },
+      );
+    });
+
+    it('emits manche:terminee and jumps to the podium when <= 3 survivors remain', async () => {
+      const host = await joinAsHost(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getGameState.mockResolvedValue(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      const survivors = [
+        { ...alice, score: 900, lives: 2 },
+        { ...bob, score: 500, lives: 1 },
+      ];
+      const eliminated = [{ id: 'p3', nickname: 'Carol', score: 100, streak: 0, correctAnswersCount: 0, connected: true, lives: 0, joinedAt: 3 }];
+      redis.getAllPlayers.mockResolvedValue([...survivors, ...eliminated]);
+      redis.getLeaderboard.mockResolvedValue([
+        { playerId: 'p1', score: 900, rank: 1 },
+        { playerId: 'p2', score: 500, rank: 2 },
+        { playerId: 'p3', score: 100, rank: 3 },
+      ]);
+      host.send.mockClear();
+
+      await gateway.handleHostNextStep(host, { pin: PIN, hostToken: HOST_TOKEN });
+
+      expect(eventNames(host)).toEqual(['manche:terminee', 'game:podium']);
+      expect(lastData(host, 'manche:terminee')).toEqual({
+        survivors: [
+          { playerId: 'p1', nickname: 'Alice', score: 900, rank: 1, correctAnswersCount: 0, lives: 2 },
+          { playerId: 'p2', nickname: 'Bob', score: 500, rank: 2, correctAnswersCount: 0, lives: 1 },
+        ],
+        eliminated: [{ playerId: 'p3', nickname: 'Carol', score: 100, rank: 3, correctAnswersCount: 0, lives: 0 }],
+        survivorCount: 2,
+      });
+      expect(redis.compareAndSetState).toHaveBeenCalledWith(PIN, { status: 'NOT_PODIUM' }, { status: 'PODIUM' });
+      expect(gameService.finalizeGame).toHaveBeenCalled();
+    });
+
+    it('continues with the next question when > 3 survivors remain', async () => {
+      const host = await joinAsHost(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getGameState.mockResolvedValue(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getAllPlayers.mockResolvedValue([
+        { ...alice, lives: 3 },
+        { ...bob, lives: 2 },
+        { id: 'p3', nickname: 'Carol', score: 0, streak: 0, correctAnswersCount: 0, connected: true, lives: 1, joinedAt: 3 },
+        { id: 'p4', nickname: 'Dave', score: 0, streak: 0, correctAnswersCount: 0, connected: true, lives: 1, joinedAt: 4 },
+      ]);
+      redis.getLeaderboard.mockResolvedValue([
+        { playerId: 'p1', score: 900, rank: 1 },
+        { playerId: 'p2', score: 500, rank: 2 },
+        { playerId: 'p3', score: 100, rank: 3 },
+        { playerId: 'p4', score: 50, rank: 4 },
+      ]);
+      host.send.mockClear();
+
+      await gateway.handleHostNextStep(host, { pin: PIN, hostToken: HOST_TOKEN });
+
+      const manche = lastData(host, 'manche:terminee');
+      expect(manche.survivorCount).toBe(4);
+      expect(manche.eliminated).toEqual([]);
+      expect(redis.compareAndSetState).toHaveBeenCalledWith(
+        PIN,
+        { status: 'QUESTION_RESULT', questionIndex: 0 },
+        { status: 'QUESTION_ACTIVE', currentQuestionIndex: 1, questionStartTime: 1_000_000 },
+      );
+      expect(eventNames(host)).not.toContain('game:podium');
+    });
+
+    it('emits manche:terminee with 0 survivors (best score wins) and goes to the podium', async () => {
+      const host = await joinAsHost(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getGameState.mockResolvedValue(survivalState({ status: 'QUESTION_RESULT', currentQuestionIndex: 0 }));
+      redis.getAllPlayers.mockResolvedValue([
+        { ...alice, lives: 0 },
+        { ...bob, lives: 0 },
+      ]);
+      redis.getLeaderboard.mockResolvedValue([
+        { playerId: 'p1', score: 900, rank: 1 },
+        { playerId: 'p2', score: 500, rank: 2 },
+      ]);
+      host.send.mockClear();
+
+      await gateway.handleHostNextStep(host, { pin: PIN, hostToken: HOST_TOKEN });
+
+      expect(lastData(host, 'manche:terminee')).toMatchObject({ survivorCount: 0 });
+      expect(eventNames(host)).toEqual(['manche:terminee', 'game:podium']);
+      expect(gameService.finalizeGame).toHaveBeenCalled();
+    });
+  });
+
   describe('lobby timer', () => {
     it('broadcasts LOBBY_EXPIRED when the lobby expires with 0 players, then deletes the game after 5 s', async () => {
       const host = await joinAsHost();
@@ -727,7 +864,9 @@ describe('GameGateway', () => {
     it('clears every timer of the pin (question timers, answer-count interval, lobby timer) and deletes Redis keys', async () => {
       const host = await joinAsHost();
       redis.getPlayerCount.mockResolvedValue(1);
-      await gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      const start = gateway.handleHostStartGame(host, { pin: PIN, hostToken: HOST_TOKEN });
+      await jest.advanceTimersByTimeAsync(3_000);
+      await start;
       (gateway as any).lobbyTimers.set(PIN, setInterval(() => undefined, 1_000));
       (gateway as any).questionTimers.set(`${PIN}:5`, setTimeout(() => undefined, 1_000));
       expect((gateway as any).questionTimers.size).toBe(2);

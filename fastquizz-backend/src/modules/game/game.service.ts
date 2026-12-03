@@ -7,7 +7,7 @@ import { safeEqual } from '../../common/security/safe-equal';
 import { RoomService } from './room.service';
 import { GameIdentifierService } from './game-identifier.service';
 import { GameError } from './game-errors';
-import { DEFAULT_MAX_PLAYERS, isPlayableQuiz, MIN_PLAYERS_TO_START } from './game-rules';
+import { DEFAULT_MAX_PLAYERS, isPlayableQuiz, MIN_PLAYERS_TO_START, DEFAULT_SURVIVAL_LIVES } from './game-rules';
 import { LeaderboardEntry } from './dto/game-events.dto';
 
 export interface GameOption {
@@ -48,6 +48,8 @@ interface CreateGameInput {
   hostUserId: string | null;
   roomId: string | null;
   maxPlayers: number;
+  mode?: 'classic' | 'survival';
+  survivalLives?: number;
 }
 
 @Injectable()
@@ -67,20 +69,20 @@ export class GameService {
    * WS `host:create_game` (anonymous host): quiz must be public or `shareToken` must match.
    * Throws GameError QUIZ_NOT_FOUND / QUIZ_INVALID.
    */
-  async createAnonymousGame(quizId: string, shareToken?: string): Promise<CreatedGame> {
+  async createAnonymousGame(quizId: string, shareToken?: string, mode: 'classic' | 'survival' = 'classic'): Promise<CreatedGame> {
     const quiz = await this.loadPlayableQuiz(
       quizId,
       (q) => q.isPublic || (!!shareToken && !!q.shareToken && safeEqual(shareToken, q.shareToken)),
     );
     const pin = await this.identifiers.allocateNumericPin();
-    return this.createGame({ quiz, pin, hostUserId: null, roomId: null, maxPlayers: DEFAULT_MAX_PLAYERS });
+    return this.createGame({ quiz, pin, hostUserId: null, roomId: null, maxPlayers: DEFAULT_MAX_PLAYERS, mode, survivalLives: mode === 'survival' ? DEFAULT_SURVIVAL_LIVES : 0 });
   }
 
   /**
    * REST `POST /api/games` (authenticated host): quiz must belong to the caller or be public.
    * The Room code is the game pin. Throws GameError QUIZ_NOT_FOUND / QUIZ_INVALID.
    */
-  async createRoomGame(userId: string, quizId: string): Promise<CreatedGame> {
+  async createRoomGame(userId: string, quizId: string, mode: 'classic' | 'survival' = 'classic'): Promise<CreatedGame> {
     const quiz = await this.loadPlayableQuiz(quizId, (q) => q.authorId === userId || q.isPublic);
     const room = await this.roomService.createRoom({ quizId: quiz.id, hostId: userId });
     try {
@@ -90,6 +92,8 @@ export class GameService {
         hostUserId: userId,
         roomId: room.id,
         maxPlayers: room.maxPlayers,
+        mode,
+        survivalLives: mode === 'survival' ? DEFAULT_SURVIVAL_LIVES : 0,
       });
     } catch (error) {
       await this.roomService.abandonRoom(room.code).catch((rollbackError: unknown) =>
@@ -112,6 +116,8 @@ export class GameService {
       roomId: input.roomId,
       maxPlayers: input.maxPlayers,
       hostToken,
+      mode: input.mode ?? 'classic',
+      survivalLives: input.survivalLives ?? 0,
     });
 
     try {

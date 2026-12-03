@@ -12,4 +12,11 @@ export default defineConfig({
       },
     },
   },
+  // T-027: unit tests (Vitest). jsdom gives the stores a DOM + localStorage; the `$lib` alias
+  // is resolved by svelte-kit sync (run via `npm run check` / `svelte-kit sync` before tests).
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.{test,spec}.{ts,js}'],
+    globals: true,
+  },
 });

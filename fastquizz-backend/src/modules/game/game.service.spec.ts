@@ -48,11 +48,15 @@ describe('GameService', () => {
     roomId: null,
     maxPlayers: 500,
     startedAt: null,
+      mode: 'classic',
+      survivalLives: 3,
   };
 
   const mockPlayers: PlayerData[] = [
-    { id: 'p1', nickname: 'Player1', score: 100, streak: 2, correctAnswersCount: 5, connected: true, joinedAt: 1 },
-    { id: 'p2', nickname: 'Player2', score: 50, streak: 1, correctAnswersCount: 3, connected: true, joinedAt: 2 },
+    { id: 'p1', nickname: 'Player1', score: 100, streak: 2, correctAnswersCount: 5, connected: true,
+      lives: 3, joinedAt: 1 },
+    { id: 'p2', nickname: 'Player2', score: 50, streak: 1, correctAnswersCount: 3, connected: true,
+      lives: 3, joinedAt: 2 },
   ];
 
   beforeEach(async () => {
@@ -117,6 +121,8 @@ describe('GameService', () => {
         roomId: null,
         maxPlayers: 500,
         hostToken: result.hostToken,
+        mode: 'classic',
+        survivalLives: 0,
       });
       expect(prisma.gameSession.create).toHaveBeenCalledWith({
         data: { quizId: 'quiz-123', hostId: null, pin: '123456', status: 'LOBBY', roomId: null },

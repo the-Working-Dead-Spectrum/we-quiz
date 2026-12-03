@@ -1,4 +1,4 @@
-import { IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /** Body of `POST /api/games` (ADR 0001 section 10). */
@@ -6,6 +6,11 @@ export class CreateGameDto {
   @ApiProperty({ description: 'Quiz ID (uuid)' })
   @IsUUID()
   quizId: string;
+
+  @ApiProperty({ description: 'Game mode', required: false, enum: ['classic', 'survival'] })
+  @IsOptional()
+  @IsString()
+  mode?: 'classic' | 'survival';
 }
 
 /** Response of `POST /api/games` (ADR 0001 section 10). `roomCode === pin`. */

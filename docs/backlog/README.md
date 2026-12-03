@@ -26,6 +26,7 @@
 | [T-021](T-021-snapshot-consistency.md) | Host / player snapshots consistent under concurrent transitions | P1 | S | fullstack-devops | todo | T-008 in `qa` (same file as T-020) |
 | [T-022](T-022-redis-command-budget.md) | Redis command budget - no polling in timers, pipelined cleanup (Upstash) | P1 | S | fullstack-devops | todo | T-008 in `qa` (same files as T-020/T-021) |
 | [T-023](T-023-quiz-builder-backend-validation-alignment.md) | Quiz builder aligned with backend validation (image URL, integer time limit, empty options, French errors) | P1 | S | fullstack-devops | todo | T-010 merged, T-019 merged (same page) |
+| [T-027](T-027-mode-survie.md) | Mode Survie - last player standing (vies, manches, éliminations, podium) | P1 | L | fullstack-devops | blocked (review CHANGEMENTS REQUIS : B-1 mode absent des payloads, B-2 manche=1 question, B-3 init vies non atomique) | T-008, T-009 |
 
 \* Retroactive review done on 2026-11-20 (T-001..T-007 had been marked `done` without review nor QA). `qa` = criteria OK or covered by T-008..T-010, recette scheduled after those land. `blocked` = review verdict CHANGEMENTS REQUIS, remaining criteria moved to the listed tasks.
 

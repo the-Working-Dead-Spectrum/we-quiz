@@ -1,4 +1,4 @@
-import { calculateScore, isPlayableQuestion, isPlayableQuiz, nicknameKey } from './game-rules';
+import { calculateScore, isPlayableQuestion, isPlayableQuiz, nicknameKey, DEFAULT_SURVIVAL_LIVES, SURVIVAL_PODIUM_THRESHOLD, livesAfterQuestion, isSurvivalPodiumReached } from './game-rules';
 import { safeEqual } from '../../common/security/safe-equal';
 
 describe('game rules (ADR 0001 section 8)', () => {
@@ -45,5 +45,31 @@ describe('game rules (ADR 0001 section 8)', () => {
     expect(safeEqual('abc', 'abc')).toBe(true);
     expect(safeEqual('abc', 'abd')).toBe(false);
     expect(safeEqual('abc', 'abcd')).toBe(false);
+  });
+});
+
+
+describe('survival mode constants', () => {
+  it('defaults to 3 lives', () => { expect(DEFAULT_SURVIVAL_LIVES).toBe(3); });
+  it('podium threshold is 3 survivors', () => { expect(SURVIVAL_PODIUM_THRESHOLD).toBe(3); });
+});
+
+describe('survival rules', () => {
+  it('a wrong answer or a timeout costs a life, floored at 0', () => {
+    expect(livesAfterQuestion(3, false)).toBe(2);
+    expect(livesAfterQuestion(1, false)).toBe(0);
+    expect(livesAfterQuestion(0, false)).toBe(0);
+  });
+
+  it('a correct answer keeps the current lives', () => {
+    expect(livesAfterQuestion(3, true)).toBe(3);
+    expect(livesAfterQuestion(0, true)).toBe(0);
+  });
+
+  it('reaches the podium directly when survivors are at or below the threshold', () => {
+    expect(isSurvivalPodiumReached(3)).toBe(true);
+    expect(isSurvivalPodiumReached(1)).toBe(true);
+    expect(isSurvivalPodiumReached(0)).toBe(true);
+    expect(isSurvivalPodiumReached(4)).toBe(false);
   });
 });
