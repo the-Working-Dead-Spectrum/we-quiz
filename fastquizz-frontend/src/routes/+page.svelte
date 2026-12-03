@@ -2,6 +2,7 @@
   import { APP_NAME, PUBLISHER, PUBLISHER_TAGLINE, pageTitle } from '$lib/brand';
   import BrandLogo from '$lib/components/BrandLogo.svelte';
   import InstallButton from '$lib/components/InstallButton.svelte';
+  import { goto } from '$app/navigation';
 
   const year = new Date().getFullYear();
 
@@ -40,6 +41,42 @@
       description: "Podium final, statistiques détaillées, export des réponses pour le suivi."
     },
   ];
+
+  const games = [
+    {
+      id: 'quiz',
+      title: 'Quiz Classique',
+      icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
+      color: 'from-primary-500 to-primary-700',
+      tagline: 'Le quiz interactif',
+      description: 'Répondez à des questions et accumulez des points. Idéal pour la formation et le divertissement.',
+      players: '2-500',
+      duration: '5-60 min',
+      rounds: '1-100',
+      available: true,
+    },
+    {
+      id: 'survival',
+      title: 'Mode Survie',
+      icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+      color: 'from-answer-red to-red-700',
+      tagline: 'Dernier survivant',
+      description: 'Perdez des vies à chaque mauvaise réponse. Le dernier joueur en vie gagne!',
+      players: '2-100',
+      duration: '10-60 min',
+      rounds: '5-50',
+      available: true,
+      badge: 'Nouveau',
+    },
+  ];
+
+  function handlePlay(game: any) {
+    goto('/admin');
+  }
+
+  function handleJoin(game: any) {
+    goto('/player/join');
+  }
 </script>
 
 <svelte:head>
