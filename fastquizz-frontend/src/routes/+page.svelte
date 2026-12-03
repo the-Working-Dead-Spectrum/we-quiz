@@ -46,9 +46,8 @@
   <title>{pageTitle()}</title>
 </svelte:head>
 
-<div class="min-h-dvh bg-gradient-to-b from-primary-50/60 via-white to-white">
-  <!-- Navigation -->
-  <nav class="fixed top-0 inset-x-0 z-50 bg-white/85 backdrop-blur-sm border-b border-gray-100 pt-safe">
+<div class="min-h-dvh bg-surface">
+  <nav class="fixed top-0 inset-x-0 z-50 bg-surface-white border-b-2 border-ink pt-safe">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between gap-2 h-16">
         <BrandLogo size="md" />
@@ -65,24 +64,99 @@
     </div>
   </nav>
 
-  <!-- Hero Section -->
-  <section class="px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20" style="padding-top: calc(6.5rem + env(safe-area-inset-top));">
-    <div class="max-w-7xl mx-auto text-center">
-      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-100/70 text-primary-700 text-xs sm:text-sm font-medium mb-6 sm:mb-8 animate-fade-in">
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
-        </span>
-        {APP_NAME} · une solution {PUBLISHER}
+  <main class="px-4 sm:px-6 lg:px-8" style="padding-top: calc(6rem + env(safe-area-inset-top)); padding-bottom: calc(3rem + env(safe-area-inset-bottom));">
+    <div class="max-w-5xl mx-auto">
+      <div class="text-center mb-10 sm:mb-14 animate-fade-in">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-white text-primary-700 text-xs sm:text-sm font-medium border-2 border-ink shadow-arcade-sm mb-5">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
+          </span>
+          Choisissez votre jeu
+        </div>
+        <h1 class="font-display font-bold text-[2rem] leading-tight sm:text-4xl lg:text-5xl text-gray-950 tracking-tight mb-4 text-balance">
+          À quoi voulez-vous <span class="text-primary-500">jouer</span> ?
+        </h1>
+        <p class="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto">
+          Sélectionnez un mode de jeu pour créer une partie ou rejoindre vos amis.
+        </p>
       </div>
 
-      <h1 class="font-display font-bold text-[2rem] leading-tight sm:text-5xl lg:text-6xl text-gray-950 tracking-tight mb-5 sm:mb-6 animate-slide-up text-balance">
-        Des quiz interactifs qui <span class="text-primary-500">captivent</span> votre audience
-      </h1>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+        {#each games as game (game.id)}
+          <article class="card-hover relative overflow-hidden flex flex-col {game.available ? '' : 'opacity-90'}" aria-labelledby={`game-${game.id}-title`}>
+            <div class="h-1.5 bg-gradient-to-r {game.color}"></div>
+            <div class="p-5 sm:p-6 flex flex-col flex-1">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br {game.color} text-white flex items-center justify-center border-2 border-ink shadow-arcade-sm shrink-0">
+                  <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={game.icon} />
+                  </svg>
+                </div>
+                {#if game.badge}
+                  <span class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+                    {game.badge}
+                  </span>
+                {/if}
+              </div>
 
-      <p class="text-base sm:text-xl text-gray-600 max-w-3xl mx-auto mb-8 sm:mb-10 animate-slide-up" style="animation-delay: 100ms;">
-        Créez des quiz en minutes, lancez-les en direct, et engagez jusqu'à 500 joueurs simultanément.
-        Parfait pour la formation, l'éducation et vos événements.
+              <h2 id={`game-${game.id}-title`} class="font-display font-bold text-xl sm:text-2xl text-gray-900 mb-1">
+                {game.title}
+              </h2>
+              <p class="text-sm font-medium text-primary-600 mb-3">{game.tagline}</p>
+              <p class="text-gray-600 text-sm sm:text-base leading-relaxed mb-5 flex-1">
+                {game.description}
+              </p>
+
+              <div class="grid grid-cols-3 gap-2 mb-5 text-center">
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
+                  <p class="text-xs text-gray-400 mb-0.5">Joueurs</p>
+                  <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.players}</p>
+                </div>
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
+                  <p class="text-xs text-gray-400 mb-0.5">Durée</p>
+                  <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.duration}</p>
+                </div>
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
+                  <p class="text-xs text-gray-400 mb-0.5">Manches</p>
+                  <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.rounds}</p>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                {#if game.id !== 'quiz'}
+                  <button
+                    type="button"
+                    on:click={() => handlePlay(game)}
+                    disabled={!game.available}
+                    class="btn-primary flex-1 py-3 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    {game.available ? 'Créer une partie' : 'Bientôt disponible'}
+                  </button>
+                {/if}
+                <button
+                  type="button"
+                  on:click={() => handleJoin(game)}
+                  disabled={!game.available}
+                  class="btn-primary flex-1 py-3 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                  </svg>
+                  Rejoindre
+                </button>
+              </div>
+            </div>
+          </article>
+        {/each}
+      </div>
+
+      <p class="text-center text-gray-400 text-sm mt-10">
+        D'autres modes de jeu arriveront prochainement. Restez connecté !
       </p>
 
       <div class="flex flex-col sm:flex-row items-center justify-center gap-4 animate-slide-up" style="animation-delay: 200ms;">
@@ -100,84 +174,5 @@
         <InstallButton class="btn-ghost text-primary-700 hover:bg-primary-50" />
       </div>
     </div>
-  </section>
-
-  <!-- Features -->
-  <section class="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-white border-y border-gray-100">
-    <div class="max-w-7xl mx-auto">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-8">
-        {#each features as feature}
-          <div class="card-hover p-6 sm:p-8 text-center group">
-            <div class="w-16 h-16 mx-auto mb-6 rounded-2xl bg-primary-100 flex items-center justify-center group-hover:bg-primary-500 group-hover:text-white transition-colors duration-300">
-              <svg class="w-8 h-8 text-primary-600 group-hover:text-white transition-colors duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={feature.icon} />
-              </svg>
-            </div>
-            <h3 class="font-display font-semibold text-xl text-gray-900 mb-3">{feature.title}</h3>
-            <p class="text-gray-600">{feature.description}</p>
-          </div>
-        {/each}
-      </div>
-    </div>
-  </section>
-
-  <!-- How it works -->
-  <section class="py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-7xl mx-auto">
-      <div class="text-center mb-12 sm:mb-16">
-        <h2 class="font-display font-bold text-3xl sm:text-4xl text-gray-900 mb-4">Comment ça marche</h2>
-        <p class="text-gray-600 max-w-2xl mx-auto">Trois étapes simples pour lancer votre premier quiz interactif</p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8">
-        {#each steps as step}
-          <div class="relative text-center">
-            <div class="absolute left-1/2 top-0 -translate-x-1/2 w-14 h-14 rounded-full bg-primary-500 text-white flex items-center justify-center text-2xl font-bold font-display z-10">
-              {step.number}
-            </div>
-            <div class="card p-8 pt-16">
-              <h3 class="font-display font-semibold text-xl text-gray-900 mb-3">{step.title}</h3>
-              <p class="text-gray-600">{step.description}</p>
-            </div>
-            {#if step.number < 3}
-              <div class="absolute top-7 left-[50%] w-full h-1 bg-gray-200 z-0 hidden md:block" />
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </div>
-  </section>
-
-  <!-- CTA -->
-  <section class="py-14 sm:py-20 px-4 sm:px-6 lg:px-8 bg-gray-950">
-    <div class="max-w-4xl mx-auto text-center">
-      <h2 class="font-display font-bold text-3xl sm:text-4xl text-white mb-4">Prêt à commencer ?</h2>
-      <p class="text-gray-300 mb-8">Lancez votre premier {APP_NAME} en quelques minutes et engagez votre audience.</p>
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-        <a href="/admin" class="btn w-full sm:w-auto text-lg px-8 py-4 bg-white text-gray-950 hover:bg-gray-100 focus-visible:ring-white">
-          Commencer gratuitement
-        </a>
-        <a href="/player/join" class="btn w-full sm:w-auto text-lg px-8 py-4 border border-gray-700 text-gray-100 hover:bg-gray-800 focus-visible:ring-white">
-          Essayer comme joueur
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer class="py-10 sm:py-12 px-4 sm:px-6 lg:px-8 bg-white border-t border-gray-100" style="padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));">
-    <div class="max-w-7xl mx-auto">
-      <div class="flex flex-col md:flex-row items-center justify-between gap-5 text-center md:text-left">
-        <div class="flex flex-col items-center md:items-start gap-1">
-          <BrandLogo size="lg" />
-        </div>
-        <p class="text-gray-500 text-sm">© {year} {APP_NAME} — {PUBLISHER}. {PUBLISHER_TAGLINE}</p>
-        <nav class="flex items-center gap-5 text-sm text-gray-500" aria-label="Liens">
-          <a href="/public" class="hover:text-gray-800 transition-colors">Quiz publics</a>
-          <a href="/player/join" class="hover:text-gray-800 transition-colors">Rejoindre</a>
-          <a href="/auth/login" class="hover:text-gray-800 transition-colors">Connexion</a>
-        </nav>
-      </div>
-    </div>
-  </footer>
+  </main>
 </div>

@@ -149,13 +149,13 @@
   <meta name="theme-color" content="#0b141f" />
 </svelte:head>
 
-<div class="min-h-dvh bg-gray-950 text-white">
+<div class="min-h-dvh bg-surface text-ink">
   <!-- Top Bar (safe-area aware for the installed PWA) -->
-  <header class="fixed top-0 inset-x-0 z-40 bg-gray-950/85 backdrop-blur border-b border-gray-800 pt-safe">
+  <header class="fixed top-0 inset-x-0 z-40 bg-surface-white border-b-2 border-ink pt-safe">
     <div class="max-w-3xl mx-auto px-3 sm:px-4">
       <div class="flex items-center justify-between gap-2 h-14">
         <div class="flex items-center gap-2.5 min-w-0">
-          <BrandLogo size="sm" tone="dark" markOnly href={null} />
+          <BrandLogo size="sm" markOnly href={null} />
           <div class="min-w-0">
             <p class="font-semibold text-sm truncate">{$playerNickname}</p>
             <p class="text-xs text-gray-400">Code {$playerPin ?? ''}</p>
@@ -258,8 +258,8 @@
           {/if}
 
           <!-- Everyone in the game: earlier arrivals from the join snapshot, later ones live -->
-          <section class="mt-8 text-left card bg-gray-900 border-gray-800" aria-labelledby="lobby-players-title">
-            <div class="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+          <section class="mt-8 text-left card bg-surface-white border-ink" aria-labelledby="lobby-players-title">
+            <div class="px-4 py-3 border-b-2 border-ink flex items-center justify-between">
               <h3 id="lobby-players-title" class="font-semibold flex items-center gap-2">
                 <svg class="w-5 h-5 text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -272,8 +272,8 @@
               {#each $playerLobbyPlayers as player (player.id)}
                 {@const isMe = player.id === $playerId}
                 <li
-                  class="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium animate-scale-in
-                    {isMe ? 'bg-primary-500 text-white' : 'bg-gray-800 text-gray-100'}"
+                  class="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium border-2 border-ink animate-scale-in
+                    {isMe ? 'bg-primary-500 text-white' : 'bg-surface text-ink'}"
                 >
                   <span class="truncate">{player.nickname}</span>
                   {#if isMe}<span class="text-xs opacity-80">(vous)</span>{/if}
@@ -299,7 +299,7 @@
             <!-- Question header: counter + big timer, then the full question text -->
             <div class="mb-4 sm:mb-6">
               <div class="flex items-center justify-between gap-3 mb-3">
-                <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-medium bg-primary-500/15 text-primary-300">
+                <span class="px-3 py-1 rounded-full text-xs sm:text-sm font-medium bg-surface-white text-primary-700 border-2 border-ink">
                   Question {$playerCurrentQuestionIndex + 1} / {$playerQuestionCount}
                 </span>
                 <p class="font-display font-bold text-3xl tabular-nums {timerUrgency}" aria-live="off">

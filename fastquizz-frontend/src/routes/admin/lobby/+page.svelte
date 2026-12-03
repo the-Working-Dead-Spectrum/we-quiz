@@ -131,9 +131,9 @@
 
 <svelte:window on:keydown={handleKeyDown} />
 
-<div class="min-h-dvh bg-gray-950 text-white flex flex-col">
+<div class="min-h-dvh bg-surface text-ink flex flex-col">
   <!-- Top bar: logout · logo · connection status (in flow, safe-area aware) -->
-  <header class="pt-safe">
+  <header class="pt-safe bg-surface-white border-b-2 border-ink">
     <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
       <button on:click={handleLogout} class="btn-ghost text-gray-300 hover:bg-gray-800 text-sm px-2 sm:px-3" aria-label="Déconnexion">
         <svg class="w-5 h-5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -141,7 +141,7 @@
         </svg>
         <span class="hidden sm:inline">Déconnexion</span>
       </button>
-      <BrandLogo size="sm" tone="dark" href={null} />
+      <BrandLogo size="sm" href={null} />
       <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium { $hostIsConnected ? 'bg-green-500/15 text-green-400' : 'bg-red-500/15 text-red-400' }">
         <span class="w-2 h-2 rounded-full { $hostIsConnected ? 'bg-green-500' : 'bg-red-500' }" />
         <span class="hidden min-[400px]:inline">{ $hostIsConnected ? 'Connecté' : $hostGameStore.isReconnecting ? 'Reconnexion…' : 'Déconnecté' }</span>
@@ -168,15 +168,15 @@
       <!-- Code + countdown + start -->
       <section class="flex flex-col items-center" aria-label="Code de la partie">
         <div class="relative w-full max-w-md animate-scale-in">
-          <div class="bg-gray-900 border-2 border-primary-500/40 rounded-3xl px-4 py-6 sm:p-10 shadow-2xl text-center">
-            <p class="text-xs sm:text-sm uppercase tracking-widest text-primary-300 mb-2">Code de la partie</p>
-            <p class="font-mono font-bold text-white select-all text-5xl min-[400px]:text-6xl sm:text-7xl lg:text-8xl tracking-[0.12em] sm:tracking-[0.2em] leading-none break-all">
+          <div class="bg-surface-white border-2 border-ink rounded-3xl px-4 py-6 sm:p-10 shadow-arcade text-center">
+            <p class="text-xs sm:text-sm uppercase tracking-widest text-primary-600 mb-2">Code de la partie</p>
+            <p class="font-mono font-bold text-ink select-all text-5xl min-[400px]:text-6xl sm:text-7xl lg:text-8xl tracking-[0.12em] sm:tracking-[0.2em] leading-none break-all">
               {$hostPin || '------'}
             </p>
           </div>
           <button
             on:click={copyCode}
-            class="absolute -top-3 -right-1 sm:-top-4 sm:-right-4 btn-icon rounded-full bg-primary-500 text-white shadow-lg hover:bg-primary-600"
+            class="absolute -top-3 -right-1 sm:-top-4 sm:-right-4 btn-icon rounded-full bg-primary-500 text-white border-2 border-ink shadow-arcade-sm hover:bg-primary-600 active:translate-y-1 active:shadow-none"
             aria-label={copied ? 'Code copié' : 'Copier le code salon'}
           >
             {#if copied}
@@ -228,8 +228,8 @@
 
       <!-- Players List -->
       <section class="w-full max-w-md mx-auto lg:max-w-none animate-slide-up" aria-label="Joueurs">
-        <div class="card bg-gray-900 border-gray-800 overflow-hidden">
-          <div class="p-4 border-b border-gray-800 flex items-center justify-between">
+        <div class="card bg-surface-white border-ink overflow-hidden">
+          <div class="p-4 border-b-2 border-ink flex items-center justify-between">
             <h2 class="font-semibold text-lg flex items-center gap-2">
               <svg class="w-5 h-5 text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -251,7 +251,7 @@
             {:else}
               <ul class="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 p-3">
                 {#each $hostPlayers as player (player.id)}
-                  <li class="flex items-center gap-2.5 rounded-xl bg-gray-800/70 px-3 py-2.5 animate-scale-in">
+                  <li class="flex items-center gap-2.5 rounded-xl bg-surface border-2 border-ink px-3 py-2.5 animate-scale-in">
                     <span class="w-2 h-2 shrink-0 rounded-full {player.connected ? 'bg-green-500' : 'bg-gray-500'}" role="img" aria-label={player.connected ? 'Connecté' : 'Déconnecté'} />
                     <p class="flex-1 min-w-0 font-medium truncate">{player.nickname}</p>
                   </li>

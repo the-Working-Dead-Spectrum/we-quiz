@@ -130,7 +130,7 @@
   <title>{pageTitle('Rejoindre une partie')}</title>
 </svelte:head>
 
-<div class="min-h-dvh bg-gradient-to-b from-primary-50/60 to-white">
+<div class="min-h-dvh bg-surface">
   {#if formError}
     <div class="fixed top-0 inset-x-0 z-50 bg-red-500 text-white text-center px-3 py-2 text-sm animate-slide-down pt-safe" role="alert">
       {formError}
@@ -157,7 +157,7 @@
               <input
                 id={`code-input-${i}`}
                 type="text"
-                class="flex-1 min-w-0 max-w-[3.5rem] h-12 sm:h-14 text-center text-xl min-[400px]:text-2xl sm:text-3xl font-bold uppercase bg-white border-2 border-gray-200 rounded-xl focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 transition-all"
+                class="flex-1 min-w-0 max-w-[3.5rem] h-12 sm:h-14 text-center text-xl min-[400px]:text-2xl sm:text-3xl font-bold uppercase bg-surface-white border-2 border-ink rounded-xl shadow-arcade-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 transition-all"
                 maxlength="1"
                 autocomplete="off"
                 autocapitalize="characters"

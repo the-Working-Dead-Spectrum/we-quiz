@@ -167,9 +167,9 @@
 
 <svelte:window on:keydown={handleWindowKeydown} />
 
-<div class="min-h-dvh bg-gray-50">
+<div class="min-h-dvh bg-surface">
   <!-- Navigation -->
-  <nav class="fixed top-0 inset-x-0 z-50 bg-white/90 backdrop-blur border-b border-gray-100 pt-safe">
+  <nav class="fixed top-0 inset-x-0 z-50 bg-surface-white border-b-2 border-ink pt-safe">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between gap-2 h-16">
         <div class="flex items-center gap-3 min-w-0">
@@ -265,7 +265,7 @@
                     >
                       {quiz.title}
                     </button>
-                    <span class="shrink-0 px-2 py-1 text-xs font-medium bg-primary-100 text-primary-700 rounded-full whitespace-nowrap">
+                    <span class="shrink-0 px-2 py-1 text-xs font-medium bg-primary-100 text-primary-700 rounded-full whitespace-nowrap border-2 border-ink">
                       {quiz.questions.length} question{quiz.questions.length > 1 ? 's' : ''}
                     </span>
                   </div>
