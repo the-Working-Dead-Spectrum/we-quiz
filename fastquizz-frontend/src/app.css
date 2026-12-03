@@ -4,7 +4,7 @@
 
 @layer base {
   * {
-    @apply border-gray-200;
+    border-color: #0b141f;
   }
 
   html {
@@ -15,7 +15,9 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply antialiased;
+    background-color: #eef6fc;
+    color: #0b141f;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     /* No grey flash on tap (Android / iOS). */
     -webkit-tap-highlight-color: transparent;
@@ -39,15 +41,15 @@
   }
 
   .btn-primary {
-    @apply btn bg-primary-500 text-white hover:bg-primary-600 focus-visible:ring-primary-500 active:scale-[0.98];
+    @apply btn bg-primary-600 text-white border-2 border-ink shadow-arcade hover:bg-primary-700 active:translate-y-1 active:shadow-none focus-visible:ring-primary-500;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-gray-800 border border-gray-300 hover:bg-gray-50 focus-visible:ring-primary-500 active:scale-[0.98];
+    @apply btn bg-surface-white text-ink border-2 border-ink shadow-arcade hover:bg-primary-50 focus-visible:ring-primary-500 active:translate-y-1 active:shadow-none;
   }
 
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500 active:scale-[0.98];
+    @apply btn bg-answer-red text-white border-2 border-ink shadow-arcade hover:brightness-95 focus-visible:ring-answer-red active:translate-y-1 active:shadow-none;
   }
 
   .btn-ghost {
@@ -60,11 +62,11 @@
   }
 
   .input {
-    @apply w-full min-h-[44px] px-4 py-3 text-base border border-gray-300 rounded-xl bg-white placeholder-gray-400 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;
+    @apply w-full min-h-[44px] px-4 py-3 text-base border-2 border-ink rounded-xl bg-surface-white placeholder-gray-400 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;
   }
 
   .input-error {
-    @apply border-red-500 focus:ring-red-500;
+    @apply border-answer-red focus:ring-answer-red;
   }
 
   .label {
@@ -72,15 +74,15 @@
   }
 
   .card {
-    @apply bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden transition-shadow duration-200;
+    @apply bg-surface-white rounded-2xl border-2 border-ink shadow-arcade overflow-hidden transition-all duration-200;
   }
 
   .card-hover {
-    @apply card hover:shadow-lg hover:border-gray-200;
+    @apply card hover:shadow-arcade hover:-translate-y-0.5;
   }
 
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border-2 border-ink;
   }
 
   .badge-primary {
@@ -102,7 +104,7 @@
   /* Answer tile (player game screen): shape badge on the left, readable text on the right.
      Stacks in one column on phones, two columns from `sm`. */
   .answer-tile {
-    @apply relative flex w-full items-center gap-3 rounded-2xl p-3 sm:p-4 min-h-[64px] sm:min-h-[96px] text-left font-semibold shadow-lg transition-all duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70 select-none;
+    @apply relative flex w-full items-center gap-3 rounded-2xl p-3 sm:p-4 min-h-[64px] sm:min-h-[96px] text-left font-semibold border-2 border-ink shadow-arcade transition-all duration-150 hover:brightness-[1.03] active:translate-y-1 active:shadow-none focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70 select-none;
     touch-action: manipulation;
   }
 
@@ -140,6 +142,75 @@
   .min-h-dvh {
     min-height: 100vh;
     min-height: 100dvh;
+  }
+
+  /* Custom utilities for colors defined in tailwind.config.js */
+  /* Ink color - used for borders, text, and backgrounds */
+  .border-ink {
+    border-color: #0b141f;
+  }
+
+  .text-ink {
+    color: #0b141f;
+  }
+
+  /* Surface-white color - used for backgrounds */
+  .bg-surface-white {
+    background-color: #ffffff;
+  }
+
+  /* Answer colors - used for backgrounds and borders */
+  .bg-answer-red {
+    background-color: #d6303a;
+  }
+
+  .border-answer-red {
+    border-color: #d6303a;
+  }
+
+  /* Custom shadow from tailwind.config.js */
+  .shadow-arcade {
+    box-shadow: 0 4px 0 #0b141f;
+  }
+
+  /* Ring utilities for custom colors */
+  .ring-primary-500 {
+    --tw-ring-color: #2c83c0;
+  }
+
+  .ring-answer-red {
+    --tw-ring-color: #d6303a;
+  }
+
+  .ring-gray-500 {
+    --tw-ring-color: #5f7187;
+  }
+
+  .ring-white\/70 {
+    --tw-ring-opacity: 0.7;
+    --tw-ring-color: rgb(255 255 255 / var(--tw-ring-opacity));
+  }
+
+  /* Ring offset utilities */
+  .ring-offset-2 {
+    --tw-ring-offset-width: 2px;
+  }
+
+  .ring-offset-white {
+    --tw-ring-offset-color: #ffffff;
+  }
+
+  /* Arbitrary value utilities */
+  .brightness-\[1\.03\] {
+    filter: brightness(1.03);
+  }
+
+  .scale-\[0\.98\] {
+    transform: scale(0.98);
+  }
+
+  .placeholder-gray-400::placeholder {
+    color: #8394a8;
   }
 }
 

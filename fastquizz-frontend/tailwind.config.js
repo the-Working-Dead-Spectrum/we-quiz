@@ -41,6 +41,15 @@ export default {
           yellow: '#f2b705',
           green: '#16803c',
         },
+        // Arcade design tokens (stitch_plateforme_quiz_ludique).
+        ink: '#0b141f',
+        'surface-white': '#ffffff',
+        surface: '#eef6fc',
+      },
+      boxShadow: {
+        // Hard, blur-less arcade depth (offset 2px for small elements, 4px for cards).
+        arcade: '0 4px 0 #0b141f',
+        'arcade-sm': '0 2px 0 #0b141f',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

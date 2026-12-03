@@ -65,8 +65,8 @@
   <title>{pageTitle()}</title>
 </svelte:head>
 
-<div class="min-h-dvh bg-gradient-to-b from-gray-50 via-white to-white">
-  <nav class="fixed top-0 inset-x-0 z-50 bg-white/85 backdrop-blur-sm border-b border-gray-100 pt-safe">
+<div class="min-h-dvh bg-surface">
+  <nav class="fixed top-0 inset-x-0 z-50 bg-surface-white border-b-2 border-ink pt-safe">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between gap-2 h-16">
         <a href="/" class="flex items-center gap-2 min-w-0">
@@ -82,7 +82,7 @@
   <main class="px-4 sm:px-6 lg:px-8" style="padding-top: calc(6rem + env(safe-area-inset-top)); padding-bottom: calc(3rem + env(safe-area-inset-bottom));">
     <div class="max-w-5xl mx-auto">
       <div class="text-center mb-10 sm:mb-14 animate-fade-in">
-        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-100/70 text-primary-700 text-xs sm:text-sm font-medium mb-5">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-white text-primary-700 text-xs sm:text-sm font-medium border-2 border-ink shadow-arcade-sm mb-5">
           <span class="relative flex h-2 w-2">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2 w-2 bg-primary-500"></span>
@@ -103,7 +103,7 @@
             <div class="h-1.5 bg-gradient-to-r {game.color}"></div>
             <div class="p-5 sm:p-6 flex flex-col flex-1">
               <div class="flex items-start justify-between gap-3 mb-4">
-                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br {game.color} text-white flex items-center justify-center shadow-lg shrink-0">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br {game.color} text-white flex items-center justify-center border-2 border-ink shadow-arcade-sm shrink-0">
                   <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={game.icon} />
                   </svg>
@@ -124,15 +124,15 @@
               </p>
 
               <div class="grid grid-cols-3 gap-2 mb-5 text-center">
-                <div class="rounded-xl bg-gray-50 px-2 py-2.5">
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
                   <p class="text-xs text-gray-400 mb-0.5">Joueurs</p>
                   <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.players}</p>
                 </div>
-                <div class="rounded-xl bg-gray-50 px-2 py-2.5">
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
                   <p class="text-xs text-gray-400 mb-0.5">Durée</p>
                   <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.duration}</p>
                 </div>
-                <div class="rounded-xl bg-gray-50 px-2 py-2.5">
+                <div class="rounded-xl bg-surface border-2 border-ink px-2 py-2.5">
                   <p class="text-xs text-gray-400 mb-0.5">Manches</p>
                   <p class="text-sm font-semibold text-gray-800 tabular-nums">{game.rounds}</p>
                 </div>
