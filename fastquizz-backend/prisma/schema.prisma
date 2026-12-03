@@ -169,3 +169,101 @@ enum GameStatus {
   PODIUM
   ENDED
 }
+
+// --- Petit Bac mode (ADR 0002) ---
+// Fully isolated from the quiz mode: dedicated tables, dedicated gateway, dedicated Redis keyspace.
+
+enum PetitBacStatus {
+  LOBBY
+  ROUND_ACTIVE
+  ROUND_CLOSED
+  VALIDATION
+  ROUND_RESULT
+  FINISHED
+  ABANDONED
+}
+
+model PetitBacGame {
+  id               String         @id @default(uuid())
+  pin              String         @unique @db.VarChar(8)
+  hostId           String? // null for anonymous hosts
+  status           PetitBacStatus @default(LOBBY)
+  roundCount       Int // 26 in the MVP (every letter of the alphabet)
+  roundDurationSec Int // 60..90
+  maxPlayers       Int // 2..8
+  categories       Json // string[] of category ids, 6..8
+  usedLetters      Json // string[] of letters already drawn
+  currentRoundIndex Int           @default(-1)
+  createdAt        DateTime       @default(now())
+  startedAt        DateTime?
+  endedAt          DateTime?
+
+  players PetitBacPlayer[]
+  rounds  PetitBacRound[]
+
+  @@index([status])
+  @@index([endedAt])
+}
+
+model PetitBacPlayer {
+  id       String   @id @default(uuid())
+  gameId   String
+  nickname String
+  score    Int      @default(0)
+  connected Boolean @default(true)
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+
+  game    PetitBacGame     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  answers PetitBacAnswer[]
+
+  @@unique([gameId, nickname]) // decorative: see ADR 0002 section 2
+  @@index([gameId])
+}
+
+model PetitBacRound {
+  id         String    @id @default(uuid())
+  gameId     String
+  roundIndex Int
+  letter     String    @db.Char(1)
+  startedAt  DateTime
+  endedAt    DateTime?
+  endReason  String? // 'TIMEOUT' only in the MVP; kept for a future STOP rule
+
+  game        PetitBacGame         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  answers     PetitBacAnswer[]
+  corrections PetitBacCorrection[]
+
+  @@unique([gameId, roundIndex])
+}
+
+model PetitBacAnswer {
+  id          String   @id @default(uuid())
+  roundId     String
+  playerId    String
+  categoryId  String
+  text        String
+  isCorrect   Boolean? // null = not reviewed (20 s timeout); false = invalidated copy
+  points      Int      @default(0)
+  isDuplicate Boolean  @default(false)
+
+  round  PetitBacRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  player PetitBacPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, playerId, categoryId])
+  @@index([roundId])
+}
+
+model PetitBacCorrection {
+  id                String   @id @default(uuid())
+  roundId           String
+  correctorPlayerId String
+  targetPlayerId    String
+  categoryId        String
+  isCorrect         Boolean
+  createdAt         DateTime @default(now())
+
+  round PetitBacRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  @@unique([roundId, correctorPlayerId, categoryId])
+}

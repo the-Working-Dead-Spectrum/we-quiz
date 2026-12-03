@@ -26,7 +26,6 @@
 | [T-021](T-021-snapshot-consistency.md) | Host / player snapshots consistent under concurrent transitions | P1 | S | fullstack-devops | todo | T-008 in `qa` (same file as T-020) |
 | [T-022](T-022-redis-command-budget.md) | Redis command budget - no polling in timers, pipelined cleanup (Upstash) | P1 | S | fullstack-devops | todo | T-008 in `qa` (same files as T-020/T-021) |
 | [T-023](T-023-quiz-builder-backend-validation-alignment.md) | Quiz builder aligned with backend validation (image URL, integer time limit, empty options, French errors) | P1 | S | fullstack-devops | todo | T-010 merged, T-019 merged (same page) |
-| [T-027](T-027-mode-survie.md) | Mode Survie - last player standing (vies, manches, éliminations, podium) | P1 | L | fullstack-devops | blocked (review CHANGEMENTS REQUIS : B-1 mode absent des payloads, B-2 manche=1 question, B-3 init vies non atomique) | T-008, T-009 |
 
 \* Retroactive review done on 2026-11-20 (T-001..T-007 had been marked `done` without review nor QA). `qa` = criteria OK or covered by T-008..T-010, recette scheduled after those land. `blocked` = review verdict CHANGEMENTS REQUIS, remaining criteria moved to the listed tasks.
 
@@ -40,6 +39,18 @@ Superseded (kept for traceability, not in the active index): [T-016](T-016-quiz-
 
 ## Suggested order after T-008 / T-009
 T-010 (incl. ex T-016) → T-019 → T-011 → T-012 → T-014 → T-018 → T-017 → T-013 → T-015. QA recettes of T-001, T-003, T-004, T-005 run as soon as their dependency lands.
+
+## Petit Bac mode (ADR 0002)
+The Petit Bac tasks (T-027..T-038) live in [`baccalaureat/`](baccalaureat/) and are **independent of the quiz tasks**: separate Prisma tables,
+separate Redis keyspace (`pb:{pin}:*`), separate gateway (`/petit-bac`). They can run in parallel with
+T-008 / T-018 / T-020 / T-021 / T-022, but the WIP limit still applies (2 `doing` at most, T-010 and
+T-026 are already `doing`).
+
+Ordonnancement : T-027 → T-028 → T-029 → T-030 → T-031 → T-032, en parallèle T-033 (après T-029),
+T-034 (après T-030), T-035 (après T-031), T-036 (après T-032), puis T-037 et T-038.
+
+Ne pas modifier `game.gateway.ts`, `game-redis.service.ts` ni le schéma quiz dans ces tâches : la
+contrainte de non-régression sur le mode quiz (ADR 0001) prime.
 
 ## Workflow
 

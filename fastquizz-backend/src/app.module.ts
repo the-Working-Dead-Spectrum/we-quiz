@@ -10,6 +10,7 @@ import { RedisModule } from './common/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { QuizModule } from './modules/quiz/quiz.module';
 import { GameModule } from './modules/game/game.module';
+import { PetitBacModule } from './modules/petit-bac/petit-bac.module';
 import { PlayerModule } from './modules/player/player.module';
 import { HealthModule } from './modules/health/health.module';
 
@@ -32,6 +33,7 @@ import { HealthModule } from './modules/health/health.module';
     AuthModule,
     QuizModule,
     GameModule,
+    PetitBacModule,
     PlayerModule,
     HealthModule,
   ],
