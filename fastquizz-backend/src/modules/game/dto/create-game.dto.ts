@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /** Body of `POST /api/games` (ADR 0001 section 10). */
@@ -11,6 +11,13 @@ export class CreateGameDto {
   @IsOptional()
   @IsString()
   mode?: 'classic' | 'survival';
+
+  @ApiProperty({ description: 'Starting lives per player in survival mode', required: false, minimum: 1, maximum: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  survivalLives?: number;
 }
 
 /** Response of `POST /api/games` (ADR 0001 section 10). `roomCode === pin`. */

@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, IsUUID, Length, Matches, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min } from 'class-validator';
 import { Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -49,6 +49,14 @@ export class HostCreateGameDto {
   @IsOptional()
   @IsString()
   mode?: 'classic' | 'survival';
+
+  @ApiProperty({ description: 'Starting lives per player in survival mode', required: false, minimum: 1, maximum: 10 })
+  @Transform(rawValue)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  survivalLives?: number;
 }
 
 class HostGameActionDto {

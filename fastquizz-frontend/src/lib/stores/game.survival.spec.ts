@@ -194,6 +194,51 @@ describe('player store — survival (T-027)', () => {
     expect(get(playerGameStore).manche).toBeNull();
   });
 
+  it('applies each player own lives at the start of the next round (X: 4->3, Y stays 4)', async () => {
+    playerGameStore.join('123456', 'Alice');
+    await flush();
+    socket.emit('player:joined', {
+      playerId: 'p1',
+      playerToken: 'tok',
+      pin: '123456',
+      nickname: 'Alice',
+      quizTitle: 'Quiz',
+      questionCount: 3,
+      players: [player('p1', 'Alice', 4), player('p2', 'Bob', 4)],
+      mode: 'survival',
+    });
+    await flush();
+
+    // End of round: X lost a life (3), Y kept 4.
+    socket.emit('manche:terminee', {
+      survivors: [
+        { playerId: 'p1', nickname: 'Alice', score: 500, rank: 1, correctAnswersCount: 0, lives: 3 },
+        { playerId: 'p2', nickname: 'Bob', score: 400, rank: 2, correctAnswersCount: 0, lives: 4 },
+      ],
+      eliminated: [],
+      survivorCount: 2,
+    });
+    await flush();
+    // The badge does not change before the next round starts.
+    expect(get(playerGameStore).players.find((p) => p.id === 'p1')?.lives).toBe(4);
+
+    // Start of the next round: the roster now carries the decremented lives.
+    socket.emit('question:started', {
+      questionIndex: 1,
+      questionCount: 3,
+      questionText: 'Q2',
+      imageUrl: null,
+      timeLimit: 20,
+      pointsMultiplier: 1,
+      options: [],
+      questionStartTime: 0,
+      serverTime: 0,
+    });
+    await flush();
+    expect(get(playerGameStore).players.find((p) => p.id === 'p1')?.lives).toBe(3);
+    expect(get(playerGameStore).players.find((p) => p.id === 'p2')?.lives).toBe(4);
+  });
+
   it('B-1: captures the mode from game:state_changed (classic -> no lives badge)', async () => {
     playerGameStore.join('123456', 'Alice');
     await flush();

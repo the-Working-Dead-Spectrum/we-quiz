@@ -185,7 +185,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @ConnectedSocket() client: GameSocket,
     @MessageBody() dto: HostCreateGameDto,
   ): Promise<void> {
-    const game = await this.gameService.createAnonymousGame(dto.quizId, dto.shareToken, dto.mode);
+    const game = await this.gameService.createAnonymousGame(dto.quizId, dto.shareToken, dto.mode, dto.survivalLives);
     await this.ensureLobbyTimer(game.pin);
     await this.sendHostSnapshot(client, game.pin, game.hostToken);
   }
