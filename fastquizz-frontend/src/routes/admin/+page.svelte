@@ -25,8 +25,8 @@
   }> = [];
   let isLoading = true;
   let error: string | null = null;
-  // Launch modal (T-027): pick the game mode before the room is created.
-  let launchModal: { quizId: string; quizTitle: string; mode: 'classic' | 'survival' } | null = null;
+  // Launch modal (T-027): pick the game mode (and survival lives) before the room is created.
+  let launchModal: { quizId: string; quizTitle: string; mode: 'classic' | 'survival'; survivalLives: number } | null = null;
   let roomModal: { pin: string; quizId: string; quizTitle: string; joinUrl: string } | null = null;
 
   async function loadQuizzes() {
@@ -56,7 +56,7 @@
 
   function handlePlayQuiz(quiz: { id: string; title: string }) {
     // Open the launch modal so the host picks the mode before the room is created.
-    launchModal = { quizId: quiz.id, quizTitle: quiz.title, mode: 'classic' };
+    launchModal = { quizId: quiz.id, quizTitle: quiz.title, mode: 'classic', survivalLives: 3 };
   }
 
   function handleEditQuiz(quizId: string) {
@@ -83,9 +83,9 @@
     }
   }
 
-  async function handleCreateRoom(quizId: string, mode: 'classic' | 'survival' = 'classic') {
+  async function handleCreateRoom(quizId: string, mode: 'classic' | 'survival' = 'classic', survivalLives?: number) {
     try {
-      const result = await api.games.createRoom(quizId, mode);
+      const result = await api.games.createRoom(quizId, mode, survivalLives);
       // ADR 0001 §3: the hostToken goes to localStorage only, never into a URL.
       storeHostToken(result.pin, result.hostToken);
       const joinUrl = `${window.location.origin}/player/join?code=${encodeURIComponent(result.pin)}`;
@@ -97,13 +97,21 @@
 
   async function confirmLaunch() {
     if (!launchModal) return;
-    const { quizId, mode } = launchModal;
+    const { quizId, mode, survivalLives } = launchModal;
     launchModal = null;
-    await handleCreateRoom(quizId, mode);
+    await handleCreateRoom(quizId, mode, mode === 'survival' ? survivalLives : undefined);
   }
 
   function closeLaunchModal() {
     launchModal = null;
+  }
+
+  function decLives() {
+    if (launchModal) launchModal.survivalLives = Math.max(1, launchModal.survivalLives - 1);
+  }
+
+  function incLives() {
+    if (launchModal) launchModal.survivalLives = Math.min(10, launchModal.survivalLives + 1);
   }
 
   function openLobby() {
@@ -389,6 +397,35 @@
             </label>
           </div>
         </fieldset>
+
+        {#if launchModal.mode === 'survival'}
+          <div class="mb-6">
+            <label for="launch-lives" class="font-semibold text-gray-900 mb-3 block">Nombre de vies</label>
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                class="btn-icon btn-secondary shrink-0"
+                on:click={decLives}
+                aria-label="Diminuer le nombre de vies"
+              >−</button>
+              <input
+                id="launch-lives"
+                type="number"
+                min="1"
+                max="10"
+                bind:value={launchModal.survivalLives}
+                class="flex-1 min-w-0 input text-center text-lg font-bold"
+              />
+              <button
+                type="button"
+                class="btn-icon btn-secondary shrink-0"
+                on:click={incLives}
+                aria-label="Augmenter le nombre de vies"
+              >+</button>
+            </div>
+            <p class="text-xs text-gray-400 mt-2">Vies de départ par joueur (1–10). Une erreur ou un temps écoulé coûte une vie.</p>
+          </div>
+        {/if}
 
         <div class="flex flex-col-reverse sm:flex-row gap-2">
           <button on:click={closeLaunchModal} class="btn-ghost sm:flex-1">

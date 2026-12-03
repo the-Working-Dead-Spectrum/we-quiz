@@ -45,7 +45,7 @@ export class GameController {
   @ApiUnprocessableEntityResponse({ description: 'Quiz is not playable' })
   async createGame(@Request() req: AuthenticatedRequest, @Body() dto: CreateGameDto): Promise<CreateGameResponseDto> {
     try {
-      const game = await this.gameService.createRoomGame(req.user.sub, dto.quizId, dto.mode);
+      const game = await this.gameService.createRoomGame(req.user.sub, dto.quizId, dto.mode, dto.survivalLives);
       return {
         roomCode: game.pin,
         pin: game.pin,

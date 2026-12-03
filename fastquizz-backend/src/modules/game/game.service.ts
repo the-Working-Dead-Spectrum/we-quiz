@@ -69,20 +69,38 @@ export class GameService {
    * WS `host:create_game` (anonymous host): quiz must be public or `shareToken` must match.
    * Throws GameError QUIZ_NOT_FOUND / QUIZ_INVALID.
    */
-  async createAnonymousGame(quizId: string, shareToken?: string, mode: 'classic' | 'survival' = 'classic'): Promise<CreatedGame> {
+  async createAnonymousGame(
+    quizId: string,
+    shareToken?: string,
+    mode: 'classic' | 'survival' = 'classic',
+    survivalLives?: number,
+  ): Promise<CreatedGame> {
     const quiz = await this.loadPlayableQuiz(
       quizId,
       (q) => q.isPublic || (!!shareToken && !!q.shareToken && safeEqual(shareToken, q.shareToken)),
     );
     const pin = await this.identifiers.allocateNumericPin();
-    return this.createGame({ quiz, pin, hostUserId: null, roomId: null, maxPlayers: DEFAULT_MAX_PLAYERS, mode, survivalLives: mode === 'survival' ? DEFAULT_SURVIVAL_LIVES : 0 });
+    return this.createGame({
+      quiz,
+      pin,
+      hostUserId: null,
+      roomId: null,
+      maxPlayers: DEFAULT_MAX_PLAYERS,
+      mode,
+      survivalLives: mode === 'survival' ? survivalLives ?? DEFAULT_SURVIVAL_LIVES : 0,
+    });
   }
 
   /**
    * REST `POST /api/games` (authenticated host): quiz must belong to the caller or be public.
    * The Room code is the game pin. Throws GameError QUIZ_NOT_FOUND / QUIZ_INVALID.
    */
-  async createRoomGame(userId: string, quizId: string, mode: 'classic' | 'survival' = 'classic'): Promise<CreatedGame> {
+  async createRoomGame(
+    userId: string,
+    quizId: string,
+    mode: 'classic' | 'survival' = 'classic',
+    survivalLives?: number,
+  ): Promise<CreatedGame> {
     const quiz = await this.loadPlayableQuiz(quizId, (q) => q.authorId === userId || q.isPublic);
     const room = await this.roomService.createRoom({ quizId: quiz.id, hostId: userId });
     try {
@@ -93,7 +111,7 @@ export class GameService {
         roomId: room.id,
         maxPlayers: room.maxPlayers,
         mode,
-        survivalLives: mode === 'survival' ? DEFAULT_SURVIVAL_LIVES : 0,
+        survivalLives: mode === 'survival' ? survivalLives ?? DEFAULT_SURVIVAL_LIVES : 0,
       });
     } catch (error) {
       await this.roomService.abandonRoom(room.code).catch((rollbackError: unknown) =>

@@ -382,6 +382,8 @@ function createHostGameStore() {
         manche: null,
         lobbyTimerRemaining: 0,
         interQuestionCountdown: 0,
+        // T-027: refresh each player's lives from the just-ended manche at the new round.
+        players: applyMancheLives(s.players, s.manche),
         answerCount:
           s.question?.questionIndex === data.questionIndex
             ? s.answerCount
@@ -526,6 +528,27 @@ function withJoinedPlayer(players: PlayerPublic[], data: LobbyPlayerJoinedEvent)
 /** Server snapshot lists are not ordered: show them in arrival order. */
 function byArrival(players: PlayerPublic[]): PlayerPublic[] {
   return [...players].sort((a, b) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0));
+}
+
+/**
+ * T-027: apply the lives of the just-ended manche to the roster at the start of the next round.
+ * Each player's own count is refreshed from the server (X: 4 -> 3, Y stays 4). No-op when there
+ * is no pending manche (first round) or when the roster is empty.
+ */
+function applyMancheLives(players: PlayerPublic[], manche: MancheTermineeEvent | null): PlayerPublic[] {
+  if (!manche || players.length === 0) return players;
+  const livesById = new Map<string, number>();
+  for (const entry of [...manche.survivors, ...manche.eliminated]) {
+    livesById.set(entry.playerId, entry.lives);
+  }
+  let changed = false;
+  const next = players.map((p) => {
+    const lives = livesById.get(p.id);
+    if (lives === undefined || lives === p.lives) return p;
+    changed = true;
+    return { ...p, lives };
+  });
+  return changed ? next : players;
 }
 
 export interface PlayerGameState {
@@ -770,7 +793,9 @@ function createPlayerGameStore() {
     manager.on('game:starting', (data) => {
       gameStartingClock.start(data.countdownMs ?? 3000);
       update((s) => ({ ...s, status: 'STARTING', gameStartingCountdown: data.countdownMs ?? 3000, timeRemaining: 0 }));
-      try { new Audio('/start.mp3').play().catch(() => {}); } catch {}
+      // T-027: survival mode plays its own start sound; classic keeps start.mp3.
+      const startSound = get(store).mode === 'survival' ? '/mode_survie.mp3' : '/start.mp3';
+      try { new Audio(startSound).play().catch(() => {}); } catch {}
     });
 
     manager.on('question:started', (data) => {
@@ -778,8 +803,12 @@ function createPlayerGameStore() {
       gameStartingClock.stop();
       update((s) => {
         const sameQuestion = s.question?.questionIndex === data.questionIndex;
+        // T-027: at the start of a new round, apply the lives from the just-ended manche so
+        // each player sees their own updated count (X: 4 -> 3, Y stays 4).
+        const players = applyMancheLives(s.players, s.manche);
         return {
           ...s,
+          players,
           status: 'QUESTION_ACTIVE',
           currentQuestionIndex: data.questionIndex,
           questionCount: data.questionCount,
