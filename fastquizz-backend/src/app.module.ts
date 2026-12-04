@@ -12,6 +12,7 @@ import { QuizModule } from './modules/quiz/quiz.module';
 import { GameModule } from './modules/game/game.module';
 import { PetitBacModule } from './modules/petit-bac/petit-bac.module';
 import { TruthDareModule } from './modules/truth-dare/truth-dare.module';
+import { ParcoursModule } from './modules/parcours/parcours.module';
 import { PlayerModule } from './modules/player/player.module';
 import { HealthModule } from './modules/health/health.module';
 
@@ -36,6 +37,7 @@ import { HealthModule } from './modules/health/health.module';
     GameModule,
     PetitBacModule,
     TruthDareModule,
+    ParcoursModule,
     PlayerModule,
     HealthModule,
   ],

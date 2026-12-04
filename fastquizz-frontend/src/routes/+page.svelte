@@ -60,6 +60,20 @@
       available: true,
       badge: 'Nouveau',
     },
+    {
+      id: 'parcours-defis',
+      title: 'Parcours des défis',
+      tagline: 'Faites avancer votre pion',
+      description:
+        'Un jeu de plateau : lancez le dé, relevez quiz, défis et duels, et soyez le premier à atteindre la case 40.',
+      icon: 'M4 6h16M4 12h10M4 18h6M17 15l3 3-3 3',
+      color: 'from-sky-500 to-indigo-600',
+      players: '2 à 4',
+      duration: '5 à 12 min',
+      rounds: '40 cases',
+      available: true,
+      badge: 'Nouveau',
+    },
   ];
 
   function handlePlay(game: GameMode) {
@@ -67,6 +81,7 @@
     if (game.id === 'quiz') goto('/admin');
     else if (game.id === 'petit-bac') goto('/petit-bac');
     else if (game.id === 'truth-dare') goto('/truth-dare');
+    else if (game.id === 'parcours-defis') goto('/parcours');
   }
 
   function handleJoin(game: GameMode) {
@@ -74,6 +89,7 @@
     if (game.id === 'quiz') goto('/player/join');
     else if (game.id === 'petit-bac') goto('/petit-bac');
     else if (game.id === 'truth-dare') goto('/truth-dare');
+    else if (game.id === 'parcours-defis') goto('/parcours');
   }
 </script>
 
