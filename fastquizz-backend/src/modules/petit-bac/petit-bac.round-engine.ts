@@ -12,7 +12,6 @@ import {
   PODIUM_SIZE,
   REOPEN_WINDOW_MS,
   ROUND_RESULT_DURATION_MS,
-  VALIDATION_TIMEOUT_MS,
 } from './petit-bac-rules';
 import { buildRoundResultPayload, buildRoundStartedPayload } from './petit-bac.snapshot';
 import {
@@ -50,8 +49,6 @@ export class PetitBacRoundEngine {
   private readonly reopenTimers = new Map<string, NodeJS.Timeout>();
   /** key `pin` -> auto-advance timer. */
   private readonly autoAdvanceTimers = new Map<string, NodeJS.Timeout>();
-  /** key `${pin}:${round}` -> peer-validation (20 s) timer. */
-  private readonly validationTimers = new Map<string, NodeJS.Timeout>();
 
   /**
    * pin -> roundIndex -> round metadata (letter, startedAt, endedAt, endReason).
@@ -99,11 +96,9 @@ export class PetitBacRoundEngine {
     for (const timer of this.roundCloseTimers.values()) clearTimeout(timer);
     for (const timer of this.reopenTimers.values()) clearTimeout(timer);
     for (const timer of this.autoAdvanceTimers.values()) clearTimeout(timer);
-    for (const timer of this.validationTimers.values()) clearTimeout(timer);
     this.roundCloseTimers.clear();
     this.reopenTimers.clear();
     this.autoAdvanceTimers.clear();
-    this.validationTimers.clear();
   }
 
   // ========== ROUND CLOSE (chronometer only) ==========
@@ -432,8 +427,10 @@ export class PetitBacRoundEngine {
    * - computes the eligible set (non-invalidated players) and the cyclic assignment;
    * - fewer than 2 eligible players -> the round is void (D2): every player scores 0, no assignment is
    *   sent and the game continues (D-033);
-   * - otherwise transitions to VALIDATION, sends each corrector the anonymized copy of its target and
-   *   arms the 20 s server-side timeout.
+   * - otherwise transitions to VALIDATION and sends each corrector the anonymized copy of its target.
+   *
+   * There is no validation timeout (ADR 0002 v4): the phase ends only when every assigned corrector has
+   * submitted (`handleCorrection`), or when a corrector disconnects (Option A, `onValidationDisconnect`).
    *
    * Idempotent: it only acts from `ROUND_CLOSED`; a second call (e.g. a redelivered close) is a no-op.
    */
@@ -449,7 +446,7 @@ export class PetitBacRoundEngine {
     // With the reduced cycle, assignments.length === 0 is equivalent, but the threshold is
     // checked explicitly before calling assignCopies.
     if (eligibleCount < 2) {
-      await this.finalizeVoidRound(pin, roundIndex, state.letter, state.categories, players, invalidated);
+      await this.finalizeVoidRound(pin, roundIndex, state.letter, state.categories, players, invalidated, 'ROUND_CLOSED');
       return;
     }
 
@@ -458,8 +455,6 @@ export class PetitBacRoundEngine {
     const opened = await this.openValidation(pin);
     if (!opened) return; // the state moved (another transition won the race)
 
-    const deadline = Date.now() + VALIDATION_TIMEOUT_MS;
-    await this.redis.setValidationDeadline(pin, roundIndex, VALIDATION_TIMEOUT_MS);
     await this.redis.setValidationAssignments(pin, roundIndex, assignments);
 
     const roundAnswers = await this.redis.getRoundAnswers(pin, roundIndex);
@@ -469,10 +464,10 @@ export class PetitBacRoundEngine {
         categoryId,
         answer: targetAnswers[categoryId] ?? '',
       }));
-      this.sendToPlayer(pin, assignment.correctorId, 'pb:validation_assigned', { roundIndex, copy, deadline });
+      // deadline is always 0 now: no correction timeout (ADR 0002 v4).
+      this.sendToPlayer(pin, assignment.correctorId, 'pb:validation_assigned', { roundIndex, copy, deadline: 0 });
     }
 
-    this.armValidationTimeout(pin, roundIndex, deadline);
     this.logger.log(
       `Petit Bac validation opened for ${pin} r${roundIndex}: ${assignments.length} assignment(s)`,
     );
@@ -533,15 +528,53 @@ export class PetitBacRoundEngine {
   }
 
   /**
-   * Re-arms the 20 s validation timer from the Redis deadline (ADR 0002 section 7). Called on a
-   * reconnect while in VALIDATION: a process restart loses the in-memory timer, never the deadline.
+   * Option A (ADR 0002 v4): a corrector disconnects during VALIDATION. Their copy can no longer be
+   * reviewed by them, so we invalidate it (they leave the eligible cycle) and recompute the whole
+   * cyclic assignment on the remaining connected players:
+   * - fewer than 2 players left -> the round is void (0 point for everyone) and the game continues;
+   * - otherwise the phase restarts cleanly: stored corrections are cleared, the new assignment is
+   *   persisted and every remaining corrector receives a fresh `pb:validation_assigned`.
+   *
+   * No timeout is involved: the phase simply waits again for every (new) assignment to be submitted.
    */
-  async rearmValidationTimeout(pin: string): Promise<void> {
+  async onValidationDisconnect(pin: string, roundIndex: number, leavingPlayerId: string): Promise<void> {
     const state = await this.redis.getState(pin);
-    if (!state || state.status !== 'VALIDATION') return;
-    const deadline = await this.redis.getValidationDeadline(pin, state.roundIndex);
-    if (deadline <= 0) return;
-    this.armValidationTimeout(pin, state.roundIndex, deadline);
+    if (!state || state.status !== 'VALIDATION' || state.roundIndex !== roundIndex) return;
+
+    // Materialize the invalidation so the deterministic assignCopies recompute (used by
+    // handleCorrection / finalizeRound) drops the leaver from the cycle everywhere.
+    const client = this.redis.getClient();
+    await client.sadd(invalidatedKey(pin, roundIndex), leavingPlayerId);
+    await client.expire(invalidatedKey(pin, roundIndex), PETIT_BAC_TTL_SECONDS);
+
+    const players = await this.redis.getAllPlayers(pin);
+    const invalidated = await this.getInvalidatedSet(pin, roundIndex, players);
+
+    if (players.filter((p) => !invalidated.has(p.id)).length < 2) {
+      await this.finalizeVoidRound(pin, roundIndex, state.letter, state.categories, players, invalidated, 'VALIDATION');
+      return;
+    }
+
+    const assignments = assignCopies(players, invalidated);
+
+    // Restart cleanly: drop any already-submitted verdict (possibly for a now-obsolete target).
+    await this.redis.clearCorrections(pin, roundIndex);
+    await this.redis.setValidationAssignments(pin, roundIndex, assignments);
+    this.broadcast(pin, 'pb:validation_progress', { roundIndex, correctedCount: 0, totalPlayers: assignments.length });
+
+    const roundAnswers = await this.redis.getRoundAnswers(pin, roundIndex);
+    for (const assignment of assignments) {
+      const targetAnswers = roundAnswers[assignment.targetId] ?? {};
+      const copy = state.categories.map((categoryId) => ({
+        categoryId,
+        answer: targetAnswers[categoryId] ?? '',
+      }));
+      this.sendToPlayer(pin, assignment.correctorId, 'pb:validation_assigned', { roundIndex, copy, deadline: 0 });
+    }
+
+    this.logger.log(
+      `Petit Bac validation reassigned for ${pin} r${roundIndex} after ${leavingPlayerId} left: ${assignments.length} assignment(s)`,
+    );
   }
 
   /**
@@ -591,7 +624,6 @@ export class PetitBacRoundEngine {
     );
     if (!switched) return; // the state moved (defensive: markRoundScored already prevents a re-entry)
 
-    this.clearValidationTimer(pin, roundIndex);
     const playersAfter = await this.redis.getAllPlayers(pin);
     const leaderboard = await this.redis.getLeaderboard(pin);
     this.broadcast(
@@ -606,7 +638,8 @@ export class PetitBacRoundEngine {
   /**
    * Void round (D2 / D-033): fewer than 2 eligible players. No copy is reviewed or deemed valid;
    * every player scores 0 (invalidated players included) and the game continues. The round jumps
-   * straight from `ROUND_CLOSED` to `ROUND_RESULT` (no VALIDATION phase).
+   * straight to `ROUND_RESULT` (no VALIDATION phase) from `fromStatus` (`ROUND_CLOSED` at round close,
+   * or `VALIDATION` when a corrector disconnect empties the cycle — Option A).
    */
   private async finalizeVoidRound(
     pin: string,
@@ -615,6 +648,7 @@ export class PetitBacRoundEngine {
     categories: string[],
     players: Array<{ id: string }>,
     invalidated: ReadonlySet<string>,
+    fromStatus: 'ROUND_CLOSED' | 'VALIDATION',
   ): Promise<void> {
     const first = await this.markRoundScored(pin, roundIndex);
     if (!first) return;
@@ -636,7 +670,7 @@ export class PetitBacRoundEngine {
 
     const switched = await this.redis.compareAndSetState(
       pin,
-      { status: 'ROUND_CLOSED' },
+      { status: fromStatus, roundIndex },
       { status: 'ROUND_RESULT' },
     );
     if (!switched) return;
@@ -664,25 +698,6 @@ export class PetitBacRoundEngine {
       if (await this.isPlayerInvalidated(pin, roundIndex, player.id)) invalidated.add(player.id);
     }
     return invalidated;
-  }
-
-  private armValidationTimeout(pin: string, roundIndex: number, deadline: number): void {
-    this.clearValidationTimer(pin, roundIndex);
-    const remaining = Math.max(0, deadline - Date.now());
-    const timer = setTimeout(
-      () => void this.runSafely(`validation timeout of ${pin} r${roundIndex}`, () => this.finalizeRound(pin, roundIndex)),
-      remaining,
-    );
-    this.validationTimers.set(validationKey(pin, roundIndex), timer);
-  }
-
-  private clearValidationTimer(pin: string, roundIndex: number): void {
-    const key = validationKey(pin, roundIndex);
-    const timer = this.validationTimers.get(key);
-    if (timer) {
-      clearTimeout(timer);
-      this.validationTimers.delete(key);
-    }
   }
 
   // ========== HELPERS ==========
@@ -782,10 +797,6 @@ function invalidatedKey(pin: string, roundIndex: number): string {
 
 function scoredKey(pin: string, roundIndex: number): string {
   return `pb:${pin}:scored:${roundIndex}`;
-}
-
-function validationKey(pin: string, roundIndex: number): string {
-  return `${pin}:${roundIndex}`;
 }
 
 function describeError(error: unknown): string {

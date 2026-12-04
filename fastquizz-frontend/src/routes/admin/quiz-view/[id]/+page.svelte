@@ -21,6 +21,7 @@
   $: quizId = $page.params.id;
 
   async function loadQuiz() {
+    if (!quizId) return;
     isLoading = true;
     error = null;
     try {

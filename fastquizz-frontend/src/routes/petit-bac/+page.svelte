@@ -18,7 +18,7 @@
     { id: 'country', label: 'Pays' },
     { id: 'city', label: 'Ville' },
     { id: 'animal', label: 'Animal' },
-    { id: 'dish', label: 'Plat' },
+    { id: 'fruit', label: 'Fruits ou Légumes' },
     { id: 'job', label: 'Métier' },
     { id: 'object', label: 'Objet' },
     { id: 'brand', label: 'Marque' },

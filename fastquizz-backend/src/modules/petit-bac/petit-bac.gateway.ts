@@ -129,11 +129,23 @@ export class PetitBacGateway implements OnGatewayConnection, OnGatewayDisconnect
     client.prependListener('message', (raw: unknown) => this.rejectUnknownEvent(client, raw));
   }
 
-  handleDisconnect(client: PetitBacSocket): void {
+  async handleDisconnect(client: PetitBacSocket): Promise<void> {
     // Reflect the closed socket in the `connected` hash: the round engine derives the submit-then-disconnect
     // invalidation from it at round close (ADR 0002 section 6).
     if (client.pin && client.playerId) {
-      void this.redis.setConnected(client.pin, client.playerId, false);
+      const pin = client.pin;
+      const playerId = client.playerId;
+      await this.redis.setConnected(pin, playerId, false);
+      // Option A (ADR 0002 v4): a corrector who disconnects during VALIDATION is dropped from the
+      // cycle and the assignment is recomputed on the remaining connected players.
+      try {
+        const state = await this.redis.getState(pin);
+        if (state?.status === 'VALIDATION') {
+          await this.rounds.onValidationDisconnect(pin, state.roundIndex, playerId);
+        }
+      } catch (error) {
+        this.logger.warn(`Petit Bac validation reassignment failed for ${pin}: ${describeError(error)}`);
+      }
     }
     this.logger.debug(`Petit Bac client disconnected: ${describeBinding(client)}`);
   }
@@ -313,10 +325,9 @@ export class PetitBacGateway implements OnGatewayConnection, OnGatewayDisconnect
     const state = await this.redis.getState(data.pin);
     if (state?.status === 'ROUND_ACTIVE') {
       await this.rounds.armRoundClose(data.pin);
-    } else if (state?.status === 'VALIDATION') {
-      // Same rationale for the 20 s peer-validation timer (T-031): re-arm it from the Redis deadline.
-      await this.rounds.rearmValidationTimeout(data.pin);
     }
+    // VALIDATION has no timeout anymore (ADR 0002 v4): nothing to re-arm. The assigned copy is
+    // already restored by sendState above.
   }
 
   @SubscribeMessage('pb:leave')

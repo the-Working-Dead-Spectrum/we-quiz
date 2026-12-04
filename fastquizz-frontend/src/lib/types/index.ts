@@ -254,6 +254,11 @@ export interface GamePodiumEvent {
   finalLeaderboard: LeaderboardEntry[];
 }
 
+// ADR 0001 — pre-question countdown before the first question starts.
+export interface GameStartingEvent {
+  countdownMs?: number;
+}
+
 // T-027 Mode Survie — end of a round (manche): survivors / eliminated, in rank order.
 export interface MancheTermineeEvent {
   survivors: LeaderboardEntry[];
@@ -302,6 +307,7 @@ export interface ServerEventMap {
   'question:ended': QuestionEndedEvent;
   'player:feedback': PlayerFeedbackEvent;
   'game:podium': GamePodiumEvent;
+  'game:starting': GameStartingEvent;
   'manche:terminee': MancheTermineeEvent;
   error: ErrorEvent;
 }

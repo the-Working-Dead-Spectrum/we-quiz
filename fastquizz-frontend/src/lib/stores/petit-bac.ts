@@ -32,19 +32,19 @@ export function getStoredPbHostToken(pin: string): string | null { return storag
 export function storePbHostToken(pin: string, token: string): void { storageSet(PB_TOKEN_PREFIX + pin, token); }
 export function clearPbHostToken(pin: string): void { storageRemove(PB_TOKEN_PREFIX + pin); }
 
-export interface StoredPlayerSession { playerToken: string; pin: string; nickname: string; }
-export function getStoredPbPlayerSession(): StoredPlayerSession | null {
+export interface PbStoredPlayerSession { playerToken: string; pin: string; nickname: string; }
+export function getStoredPbPlayerSession(): PbStoredPlayerSession | null {
   const playerToken = storageGet(PB_PLAYER_TOKEN_KEY);
   const pin = storageGet(PB_PLAYER_PIN_KEY);
   if (!playerToken || !pin) return null;
   return { playerToken, pin, nickname: storageGet(PB_PLAYER_NICKNAME_KEY) ?? '' };
 }
-function storePlayerSession(s: StoredPlayerSession): void {
+function storePlayerSession(s: PbStoredPlayerSession): void {
   storageSet(PB_PLAYER_TOKEN_KEY, s.playerToken);
   storageSet(PB_PLAYER_PIN_KEY, s.pin);
   storageSet(PB_PLAYER_NICKNAME_KEY, s.nickname);
 }
-export function clearStoredPlayerSession(): void {
+export function clearStoredPbPlayerSession(): void {
   storageRemove(PB_PLAYER_TOKEN_KEY);
   storageRemove(PB_PLAYER_PIN_KEY);
   storageRemove(PB_PLAYER_NICKNAME_KEY);
@@ -236,7 +236,7 @@ export function createPetitBacStore() {
     const s = get(store);
     if (ws && s.pin && s.playerId) (ws as any).send('pb:leave', { pin: s.pin });
     teardown();
-    clearStoredPlayerSession();
+    clearStoredPbPlayerSession();
     if (s.pin) clearPbHostToken(s.pin);
     hostToken = null; pendingCreate = null; pendingJoin = null;
     set(initial());

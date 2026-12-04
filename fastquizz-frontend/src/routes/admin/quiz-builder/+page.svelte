@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { quizBuilderStore, activeQuestion, questionCount, canAddQuestion, isValid, validationErrors } from '$lib/stores';
   import { authStore } from '$lib/stores/auth';
   import { api } from '$lib/utils/api';
@@ -9,7 +10,10 @@
   import BrandLogo from '$lib/components/BrandLogo.svelte';
   import { pageTitle } from '$lib/brand';
 
-  let questionTextArea: HTMLTextAreaElement;
+  let titleInput: HTMLInputElement;
+
+  // Success toast is driven by the `?success=<id>` redirect after a save.
+  $: successQuizId = $page.url.searchParams.get('success');
 
   function handleLogout() {
     authStore.logout();
@@ -17,7 +21,7 @@
   }
 
   onMount(() => {
-    setTimeout(() => questionTextArea?.focus(), 100);
+    setTimeout(() => titleInput?.focus(), 100);
   });
 
   function handleSave() {
@@ -116,7 +120,7 @@
   {/if}
 
   <!-- Success Toast -->
-  {#if $quizBuilderStore.success}
+  {#if successQuizId}
     <div class="fixed left-3 right-3 sm:left-auto sm:right-4 z-50 animate-slide-down bg-green-50 border border-green-200 rounded-xl p-4 sm:max-w-md shadow-lg" style="top: calc(5rem + env(safe-area-inset-top));" role="status">
       <div class="flex items-center gap-3">
         <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -142,7 +146,7 @@
               placeholder="Ex: Quiz Culture Générale"
               class="input text-lg sm:text-2xl font-semibold"
               maxlength="100"
-              bind:this={questionTextArea}
+              bind:this={titleInput}
             />
             <p class="text-sm text-gray-500 mt-1">{$quizBuilderStore.title.length}/100</p>
           </div>

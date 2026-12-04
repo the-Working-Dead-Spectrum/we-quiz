@@ -30,6 +30,29 @@ Constraints that shape the design:
 The existing quiz mode (ADR 0001) is live and still in QA (T-008 / T-009). Any change that risks
 regressing it is rejected.
 
+## v4 delta (2026-12-04, owner decision)
+
+Two changes to the validation phase; everything else in this ADR is unchanged.
+
+1. **No correction timeout.** The 20 s peer-validation timeout is removed. `VALIDATION` ends **only**
+   when every assigned corrector has submitted their `pb:correction` (`correctedCount >= totalPlayers`),
+   or when the round is voided by rule 2. `pb:validation_assigned` keeps its `deadline` field for wire
+   compatibility but always sends `0`. The "unreviewed after 20 s = deemed valid" rule no longer exists:
+   an unreviewed copy simply keeps waiting. Redis: the assignment map now lives for the game TTL (24 h),
+   not 20 s.
+2. **Corrector disconnect = Option A (reassignment).** A corrector who disconnects during `VALIDATION`
+   is added to the round's invalidated set (their own copy scores 0, as a consequence of leaving) and the
+   cyclic assignment is **recomputed on the remaining players**:
+   - fewer than 2 players left -> the round is **void** (0 point for everyone, invalidated included) and
+     the game continues, exactly like the existing eligible-set < 2 rule;
+   - otherwise the phase **restarts cleanly**: stored corrections are cleared, the new assignment is
+     persisted and every remaining corrector receives a fresh `pb:validation_assigned`. No timeout is
+     armed; the phase waits again for all (new) submissions.
+
+Rationale: "wait for everyone" is only viable without a chronometer if a departed corrector cannot block
+the game forever. Reassigning to the connected players keeps the "no free gift" property (every eligible
+copy still has exactly one corrector) and closes the "disconnect to stall / gift the win" exploit.
+
 ## Options considered
 
 **Persistence**

@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 import { ConfigService } from '@nestjs/config';
-import { VALIDATION_TIMEOUT_MS } from '../../modules/petit-bac/petit-bac-rules';
 
 /** Live status stored in Redis (ADR 0002 section 2). */
 export type PetitBacStatusValue =
@@ -562,6 +561,15 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /**
+   * Clears every stored correction of a round. Used by Option A (ADR 0002 v4): when a corrector
+   * disconnects during VALIDATION the assignment is recomputed and the phase restarts cleanly, so
+   * already-submitted verdicts (possibly for a now-obsolete target) are dropped.
+   */
+  async clearCorrections(pin: string, round: number): Promise<void> {
+    await this.client.del(this.correctionsKey(pin, round));
+  }
+
   // ========== DEADLINES ==========
   async setRoundDeadline(pin: string, durationMs: number): Promise<void> {
     const endTime = Date.now() + durationMs;
@@ -611,7 +619,10 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
     return value ? toInt(value, 0) : 0;
   }
 
-  /** Stores the corrector->target assignment map for a validation round (JSON). */
+  /**
+   * Stores the corrector->target assignment map for a validation round (JSON). No validation timeout
+   * anymore (ADR 0002 v4): the assignment lives for the whole game TTL, not 20 s.
+   */
   async setValidationAssignments(
     pin: string,
     round: number,
@@ -622,8 +633,8 @@ export class PetitBacRedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.set(
       this.validationAssignmentsKey(pin, round),
       JSON.stringify(map),
-      'PX',
-      VALIDATION_TIMEOUT_MS,
+      'EX',
+      PETIT_BAC_TTL_SECONDS,
     );
   }
 

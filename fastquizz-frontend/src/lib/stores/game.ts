@@ -154,10 +154,17 @@ function createQuestionClock(onTick: (remainingMs: number) => void) {
     }
   }
 
-  function start(question: QuestionStartedEvent): void {
+  function start(question: QuestionStartedEvent | number): void {
     stop();
-    const deadline = question.questionStartTime + question.timeLimit * 1000;
-    const offset = question.serverTime - Date.now();
+    let deadline: number;
+    let offset = 0;
+    if (typeof question === 'number') {
+      // Simple millisecond countdown (e.g. the pre-game "starting" clock).
+      deadline = Date.now() + question;
+    } else {
+      deadline = question.questionStartTime + question.timeLimit * 1000;
+      offset = question.serverTime - Date.now();
+    }
     const remaining = () => Math.max(0, deadline - (Date.now() + offset));
 
     const first = remaining();

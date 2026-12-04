@@ -28,36 +28,19 @@
 
   const CATEGORY_LABELS: Record<string, string> = {
     firstName: 'Prénom', country: 'Pays', city: 'Ville', animal: 'Animal',
-    dish: 'Plat', job: 'Métier', object: 'Objet', brand: 'Marque',
+    Fruit: 'Fruits ou Légumes', job: 'Métier', object: 'Objet', brand: 'Marque',
   };
 
   let pin = '';
   let copied = false;
+  let notEnoughPlayers = false;
   let localAnswers: Record<string, string> = {};
   let correctionMap: Record<string, boolean> = {};
   let validationFocusIdx = 0;
-  let inputRefs: HTMLInputElement[] = [];
-
-  function focusNextEmpty(currentIdx: number) {
-    // focus the next empty input after current
-    const cats = $pbCategories;
-    for (let j = currentIdx + 1; j < cats.length; j++) {
-      if (!localAnswers[cats[j]]) {
-        const el = document.getElementById(`cat-${cats[j]}`) as HTMLInputElement | null;
-        el?.focus();
-        return;
-      }
-    }
-  }
-
-  function handleStop() {
-    // Client-side feedback only; server ends round at timer expiry.
-    // Submit whatever is filled so far.
-    submitAnswers();
-  }
+  let lastRoundKey = '';
 
   onMount(() => {
-    pin = $page.params.pin;
+    pin = $page.params.pin ?? '';
     // Resume session if needed
     if (!petitBacStore.isActiveFor(pin)) {
       const ok = petitBacStore.resume();
@@ -73,9 +56,16 @@
     goto('/petit-bac', { replaceState: true });
   }
 
-  // Sync local answers when round starts
-  $: if ($pbStatus === 'ROUND_ACTIVE' && Object.keys(localAnswers).length === 0) {
-    localAnswers = {};
+  // Reset the answer fields once per new round (keyed on round index + letter),
+  // so the previous round's answers never leak into the next round's inputs.
+  $: if ($pbStatus === 'ROUND_ACTIVE') {
+    const key = `${$pbRoundIndex}:${$pbLetter}`;
+    if (key !== lastRoundKey) {
+      lastRoundKey = key;
+      localAnswers = {};
+      correctionMap = {};
+      validationFocusIdx = 0;
+    }
   }
 
   function copyPin() {
@@ -87,10 +77,8 @@
     petitBacStore.startGame();
   }
 
-  // Listen for NOT_ENOUGH_PLAYERS via error store
-  $: if ($pbError && $pbError.includes('At least')) {
-    notEnoughPlayers = true;
-  }
+  // Detect NOT_ENOUGH_PLAYERS feedback from the server error message
+  $: notEnoughPlayers = !!$pbError && $pbError.includes('At least');
 
   function submitAnswers() {
     petitBacStore.submitAnswers($pbRoundIndex, localAnswers);
@@ -110,6 +98,11 @@
 
   function handleNextRound() {
     petitBacStore.nextRound();
+  }
+
+  function playerName(id: string): string {
+    if (id === $pbPlayerId) return 'Vous';
+    return $pbPlayers.find(p => p.id === id)?.nickname ?? id;
   }
 </script>
 
@@ -184,6 +177,9 @@
 
         {#if $pbIsHost}
           <div class="space-y-2">
+            {#if notEnoughPlayers}
+              <p class="text-center text-sm text-red-600" role="alert">Il faut au moins 2 joueurs pour démarrer.</p>
+            {/if}
             <button on:click={handleStart} class="btn-primary w-full py-3">Démarrer</button>
           </div>
         {:else}
@@ -205,20 +201,16 @@
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {#each $pbCategories as cat, i}
+              {#each $pbCategories as cat}
                 <div>
                   <label class="block text-sm font-medium text-gray-700 mb-1" for={`cat-${cat}`}>{CATEGORY_LABELS[cat] ?? cat}</label>
                   <input id={`cat-${cat}`} type="text" bind:value={localAnswers[cat]} disabled={$pbSubmitted}
-                    on:input={() => focusNextEmpty(i)}
                     class="w-full px-3 py-2 border border-gray-300 rounded-xl" placeholder="Mot en « { $pbLetter} »" />
                 </div>
               {/each}
             </div>
             {#if !$pbSubmitted}
-              <div class="flex gap-2 mt-4">
-                <button on:click={submitAnswers} class="btn-primary flex-1 py-3">Valider mes réponses</button>
-                <button on:click={handleStop} class="btn-secondary px-4 py-3" title="STOP (fin de manche côté serveur à la fin du temps)">STOP</button>
-              </div>
+              <button on:click={submitAnswers} class="btn-primary w-full py-3 mt-4">Valider mes réponses</button>
             {:else}
               <p class="text-center text-gray-500 text-sm mt-4">Réponses envoyées. En attente de la fin de la manche…</p>
             {/if}
@@ -264,7 +256,7 @@
                 <ol class="space-y-1">
                   {#each $pbRoundResult.leaderboard as e}
                     <li class="flex items-center justify-between text-sm">
-                      <span>{e.rank}. {e.playerId === $pbPlayerId ? 'Vous' : e.playerId}</span>
+                      <span>{e.rank}. {playerName(e.playerId)}</span>
                       <span class="font-bold">{e.score} pts</span>
                     </li>
                   {/each}
@@ -326,7 +318,7 @@
                 <ol class="space-y-1">
                   {#each $pbResults.podium as e, i}
                     <li class="flex items-center justify-between text-sm font-medium">
-                      <span>{i + 1}. {e.nickname ?? e.playerId}</span>
+                      <span>{i + 1}. {playerName(e.playerId)}</span>
                       <span class="font-bold text-amber-600">{e.score} pts</span>
                     </li>
                   {/each}
@@ -335,9 +327,9 @@
               <div>
                 <h3 class="font-semibold text-gray-900 mb-2">Classement</h3>
                 <ol class="space-y-1">
-                  {#each $pbResults.leaderboard as e}
+                  {#each $pbResults.finalLeaderboard as e}
                     <li class="flex items-center justify-between text-sm">
-                      <span>{e.rank}. {e.nickname ?? e.playerId}</span>
+                      <span>{e.rank}. {playerName(e.playerId)}</span>
                       <span class="font-bold">{e.score} pts</span>
                     </li>
                   {/each}
