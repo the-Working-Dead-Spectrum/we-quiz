@@ -46,18 +46,34 @@
       available: true,
       badge: undefined,
     },
+    {
+      id: 'truth-dare',
+      title: 'Action ou Vérité',
+      tagline: 'Osez relever les défis',
+      description:
+        'À tour de rôle, choisissez Vérité ou Action et relevez le défi tiré au sort. Un joker pour passer, des surprises à chaque partie.',
+      icon: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+      color: 'from-rose-500 to-pink-600',
+      players: '2 à 8',
+      duration: '5 à 15 min',
+      rounds: 'Au choix',
+      available: true,
+      badge: 'Nouveau',
+    },
   ];
 
   function handlePlay(game: GameMode) {
     if (!game.available) return;
     if (game.id === 'quiz') goto('/admin');
     else if (game.id === 'petit-bac') goto('/petit-bac');
+    else if (game.id === 'truth-dare') goto('/truth-dare');
   }
 
   function handleJoin(game: GameMode) {
     if (!game.available) return;
     if (game.id === 'quiz') goto('/player/join');
     else if (game.id === 'petit-bac') goto('/petit-bac');
+    else if (game.id === 'truth-dare') goto('/truth-dare');
   }
 </script>
 
