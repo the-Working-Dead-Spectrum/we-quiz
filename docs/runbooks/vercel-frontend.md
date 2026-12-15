@@ -29,8 +29,22 @@ Vercel dashboard → **Add New** → **Project** → importer le dépôt `we-qui
 | Framework Preset | SvelteKit (déjà fixé par `fastquizz-frontend/vercel.json`) |
 | Install Command | `npm ci` (fixé par `vercel.json`, reproductible depuis `package-lock.json`) |
 | Build Command | `npm run build` (fixé par `vercel.json`) |
-| Output Directory | laisser par défaut : l'adapter-vercel génère `.vercel/output` (Build Output API) |
+| Output Directory | `.vercel/output`, fixé explicitement par `vercel.json` (écrase le défaut `public` du preset « Other ») |
 | Node.js Version | 20, 22 ou 24 — plage `engines` de `package.json`, versions mappées par l'adapter-vercel v6 sur les runtimes `nodejs20.x`/`22.x`/`24.x` |
+
+> **Erreur `[STATIC_BUILD_NO_OUT_DIR] No Output Directory named "public" found`** : Vercel a
+> tourné avec le preset « Other » (sortie `public` par défaut) au lieu de SvelteKit. Causes
+> possibles : Root Directory resté à la racine du dépôt, ou Output Directory `public` enregistré
+> dans le dashboard lors de l'import. Les deux `vercel.json` (racine du dépôt et
+> `fastquizz-frontend/`) fixent désormais `framework` + `outputDirectory` explicitement :
+> redéployer après push suffit. Si le Root Directory reste la racine du dépôt, c'est le
+> `vercel.json` racine qui s'applique (build dans `fastquizz-frontend/`, sortie
+> `fastquizz-frontend/.vercel/output`) — la configuration recommandée reste
+> Root Directory = `fastquizz-frontend`.
+>
+> **Branche de production** : les déploiements Production suivent la Production Branch du projet
+> (`main` par défaut). La configuration Vercel est arrivée sur `parcours-defis` : tant que cette
+> branche n'est pas mergée dans `main`, vérifier en Preview sur `parcours-defis`.
 
 Variables d'environnement (**Settings → Environment Variables**, Production + Preview) :
 
