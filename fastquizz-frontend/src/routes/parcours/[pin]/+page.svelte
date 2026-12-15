@@ -20,6 +20,8 @@
     pcTurnPhase,
     pcLastDice,
     pcWinnerId,
+    pcCurrentQuestion,
+    pcMeInPrison,
   } from '$lib/stores';
   import { pageTitle } from '$lib/brand';
   import BrandLogo from '$lib/components/BrandLogo.svelte';
@@ -34,6 +36,7 @@
     DEFI: { fill: '#ea580c', label: 'Défi', icon: '🔥' },
     MYSTERE: { fill: '#0d9488', label: 'Mystère', icon: '🎲' },
     REPOS: { fill: '#6b7280', label: 'Repos', icon: '☕' },
+    BUG: { fill: '#111827', label: 'Bug', icon: '👾' },
     ARRIVEE: { fill: '#d97706', label: 'Arrivée', icon: '🏆' },
   };
   const LEGEND = ['QUIZ', 'BONUS', 'PIEGE', 'DUEL', 'DEFI', 'MYSTERE', 'REPOS'];
@@ -117,8 +120,9 @@
   $: currentName = $pcPlayers.find((p) => p.id === $pcCurrentPlayerId)?.nickname ?? '…';
   $: isMyTurn = !!$pcPlayerId && $pcCurrentPlayerId === $pcPlayerId;
   $: seconds = Math.ceil($pcTimeRemaining / 1000);
-  $: canRoll = $pcStatus === 'IN_PROGRESS' && isMyTurn && !rolling && ($pcTurnPhase === 'TURN_START' || $pcTurnPhase === 'POWER_SELECTION');
+  $: canRoll = $pcStatus === 'IN_PROGRESS' && isMyTurn && !rolling && !$pcMeInPrison && ($pcTurnPhase === 'TURN_START' || $pcTurnPhase === 'POWER_SELECTION');
   $: winnerName = $pcPlayers.find((p) => p.id === $pcWinnerId)?.nickname ?? '…';
+  $: myQuestion = $pcCurrentQuestion && $pcCurrentQuestion.playerId === $pcPlayerId ? $pcCurrentQuestion : null;
 
   function handleRoll() {
     if (!canRoll) return;
@@ -267,6 +271,23 @@
 
           <!-- Panneau joueurs + tour -->
           <div class="space-y-4">
+            {#if myQuestion}
+              <div class="card p-4 border-2 border-purple-300 bg-purple-50">
+                <p class="text-xs font-semibold text-purple-700 mb-1">👾 Bug de Matrix — répondez pour sortir</p>
+                <p class="font-medium text-gray-900 mb-3">{myQuestion.question.prompt}</p>
+                <div class="space-y-2">
+                  {#each myQuestion.question.choices as choice, ci}
+                    <button on:click={() => parcoursStore.answerQuestion(ci)} class="w-full text-left px-3 py-2 rounded-xl bg-white border border-gray-200 hover:border-purple-400 hover:bg-purple-100 text-sm font-medium text-gray-800">
+                      {choice}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            {:else if $pcMeInPrison && isMyTurn}
+              <div class="card p-4 border-2 border-purple-300 bg-purple-50 text-sm text-purple-800">
+                👾 Vous êtes en prison Bug de Matrix. En attente de la question…
+              </div>
+            {/if}
             <div class="card p-4">
               <p class="text-xs text-gray-400">Tour {$pcTurnIndex + 1}</p>
               <p class="font-display font-bold text-xl text-gray-900 truncate">{currentName}</p>

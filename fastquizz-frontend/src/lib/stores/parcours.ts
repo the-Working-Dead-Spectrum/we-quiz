@@ -49,7 +49,9 @@ export function clearStoredPcPlayerSession(): void {
   storageRemove(PC_PLAYER_NICKNAME_KEY);
 }
 
-export interface PcPublicPlayer { id: string; nickname: string; connected: boolean; position: number; score: number; avatar: string; }
+export interface PcPublicPlayer { id: string; nickname: string; connected: boolean; position: number; score: number; avatar: string; inPrison: boolean; }
+export interface PcPublicQuestion { id: string; prompt: string; choices: string[]; }
+export interface PcCurrentQuestion { playerId: string; question: PcPublicQuestion; deadline: number; }
 export interface PcSettings { maxPlayers: number; turnDurationSec: number; }
 export interface PcCell { id: string; number: number; type: string; position: { x: number; y: number }; }
 
@@ -81,6 +83,7 @@ export interface PcGameState {
   timeRemaining: number;
   winnerId: string | null;
   lastDice: { playerId: string; value: number } | null;
+  currentQuestion: PcCurrentQuestion | null;
 }
 
 function initial(): PcGameState {
@@ -89,7 +92,7 @@ function initial(): PcGameState {
     playerId: null, playerToken: null, nickname: null, isHost: false, hostToken: null,
     isConnected: false, isReconnecting: false, error: null, fatal: null,
     turnIndex: -1, currentPlayerId: null, turnPhase: 'TURN_START', deadline: 0, timeRemaining: 0,
-    winnerId: null, lastDice: null,
+    winnerId: null, lastDice: null, currentQuestion: null,
   };
 }
 
@@ -184,7 +187,24 @@ export function createParcoursStore() {
     });
     on('pc:game_finished', (data: any) => {
       clock.stop();
-      update((s) => ({ ...s, status: 'FINISHED', winnerId: data.winnerId, players: data.players ?? s.players }));
+      update((s) => ({ ...s, status: 'FINISHED', winnerId: data.winnerId, players: data.players ?? s.players, currentQuestion: null }));
+    });
+    on('pc:imprisoned', (data: any) => {
+      console.log('[Parcours] pc:imprisoned', data);
+      update((s) => ({ ...s, players: s.players.map((p) => (p.id === data.playerId ? { ...p, inPrison: true } : p)) }));
+    });
+    on('pc:released', (data: any) => {
+      console.log('[Parcours] pc:released', data);
+      update((s) => ({ ...s, players: s.players.map((p) => (p.id === data.playerId ? { ...p, inPrison: false } : p)), currentQuestion: null }));
+    });
+    on('pc:question', (data: any) => {
+      console.log('[Parcours] pc:question', data);
+      update((s) => ({ ...s, currentQuestion: { playerId: data.playerId, question: data.question, deadline: data.deadline } }));
+      if (data.deadline) clock.start(Math.max(0, data.deadline - (data.serverTime ?? Date.now())));
+    });
+    on('pc:answer_result', (data: any) => {
+      console.log('[Parcours] pc:answer_result', data);
+      update((s) => ({ ...s, currentQuestion: null }));
     });
     on('error', (e: any) => {
       const code = e?.code;
@@ -242,6 +262,13 @@ export function createParcoursStore() {
     (ws as any).send('pc:roll_dice', { pin: s.pin });
   }
 
+  function answerQuestion(answerIndex: number) {
+    const s = get(store);
+    if (!ws || !s.pin || !s.currentQuestion || s.currentQuestion.playerId !== s.playerId) return;
+    console.log('[Parcours] -> send pc:answer', { pin: s.pin, answerIndex });
+    (ws as any).send('pc:answer', { pin: s.pin, answerIndex });
+  }
+
   function leave() {
     const s = get(store);
     if (ws && s.pin && s.playerId) (ws as any).send('pc:leave', { pin: s.pin });
@@ -255,7 +282,7 @@ export function createParcoursStore() {
   function disconnect() { teardown(); update((s) => ({ ...s, isConnected: false, isReconnecting: false })); }
 
   return {
-    subscribe, createGame, joinGame, resume, startGame, rollDice, leave, disconnect,
+    subscribe, createGame, joinGame, resume, startGame, rollDice, answerQuestion, leave, disconnect,
     isActiveFor: (pin: string) => !!ws && !ws.isDestroyed && get(store).pin === pin,
   };
 }
@@ -278,4 +305,6 @@ export const pcTurnPhase = derived(parcoursStore, (s) => s.turnPhase);
 export const pcTimeRemaining = derived(parcoursStore, (s) => s.timeRemaining);
 export const pcWinnerId = derived(parcoursStore, (s) => s.winnerId);
 export const pcLastDice = derived(parcoursStore, (s) => s.lastDice);
+export const pcCurrentQuestion = derived(parcoursStore, (s) => s.currentQuestion);
+export const pcMeInPrison = derived(parcoursStore, (s) => !!s.playerId && !!s.players.find((p) => p.id === s.playerId)?.inPrison);
 export const pcPlayerId = derived(parcoursStore, (s) => s.playerId);
