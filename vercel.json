@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "sveltekit",
   "installCommand": "cd fastquizz-frontend && npm ci",
-  "buildCommand": "cd fastquizz-frontend && npm run build",
-  "outputDirectory": "fastquizz-frontend/.vercel/output"
+  "buildCommand": "cd fastquizz-frontend && npm run build && rm -rf ../.vercel/output && cp -r .vercel/output ../.vercel/output",
+  "outputDirectory": ".vercel/output"
 }

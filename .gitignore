@@ -15,6 +15,9 @@ node_modules/
 # Local tooling output (Playwright MCP snapshots may contain typed form values)
 .playwright-mcp/
 
+# Vercel build output (root vercel.json copies the frontend adapter output here)
+.vercel/
+
 # Local-only preview routes
 fastquizz-frontend/src/routes/zz-preview/
 
