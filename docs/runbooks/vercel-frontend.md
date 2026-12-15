@@ -38,8 +38,8 @@ Vercel dashboard → **Add New** → **Project** → importer le dépôt `we-qui
 > dans le dashboard lors de l'import. Les deux `vercel.json` (racine du dépôt et
 > `fastquizz-frontend/`) fixent désormais `framework` + `outputDirectory` explicitement :
 > redéployer après push suffit. Si le Root Directory reste la racine du dépôt, c'est le
-> `vercel.json` racine qui s'applique (build dans `fastquizz-frontend/`, sortie
-> `fastquizz-frontend/.vercel/output`) — la configuration recommandée reste
+> `vercel.json` racine qui s'applique (build dans `fastquizz-frontend/`, puis copie de la
+> sortie adapter vers `.vercel/output` à la racine, `outputDirectory` canonique) — la configuration recommandée reste
 > Root Directory = `fastquizz-frontend`.
 >
 > **Branche de production** : les déploiements Production suivent la Production Branch du projet
