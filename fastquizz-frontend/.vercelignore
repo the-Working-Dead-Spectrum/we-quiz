@@ -1,0 +1,8 @@
+# Local build artifacts and previews: never uploaded to Vercel.
+# (The git integration already excludes gitignored files; this covers `vercel deploy` from a working copy.)
+node_modules/
+.svelte-kit/
+build/
+.vercel/
+coverage/
+stitch_plateforme_quiz_ludique/

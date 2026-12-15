@@ -1,9 +1,9 @@
 // Backend location resolution.
 //
 // Local dev: PUBLIC_BACKEND_URL is unset → same-origin `/api` (Vite proxy) and `ws://localhost:3000/game`.
-// Deployed (front and back on different hosts, e.g. Render): PUBLIC_BACKEND_URL is the backend
-// origin, e.g. `https://we-quiz-api.onrender.com`. It is read at runtime ($env/dynamic/public), so
-// changing it only needs a service restart, not a rebuild.
+// Deployed (front and back on different hosts, e.g. Vercel frontend + Render backend):
+// PUBLIC_BACKEND_URL is the backend origin, e.g. `https://we-quiz-api.onrender.com`. It is read
+// at runtime ($env/dynamic/public), so changing it only needs a redeploy, not a rebuild.
 
 import { env } from '$env/dynamic/public';
 
@@ -55,12 +55,22 @@ export function resolveGameSocketUrl(backend: URL | null, location: LocationLike
   return `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/game`;
 }
 
-export function getApiBase(): string {
-  const backend = parseBackendUrl(env.PUBLIC_BACKEND_URL);
+/**
+ * Backend configured for this deployment: `PUBLIC_BACKEND_URL` when set, otherwise the
+ * production fallback above. Shared by REST and the game socket so both always point at
+ * the same backend.
+ */
+function resolveConfiguredBackend(): URL | null {
+  const configured = parseBackendUrl(env.PUBLIC_BACKEND_URL);
+  if (configured) return configured;
   const fallback = getProductionBackendFallback();
-  return resolveApiBase(backend || (fallback ? new URL(fallback) : null));
+  return fallback ? new URL(fallback) : null;
+}
+
+export function getApiBase(): string {
+  return resolveApiBase(resolveConfiguredBackend());
 }
 
 export function getBackendSocketUrl(): string {
-  return resolveGameSocketUrl(parseBackendUrl(env.PUBLIC_BACKEND_URL), window.location);
+  return resolveGameSocketUrl(resolveConfiguredBackend(), window.location);
 }

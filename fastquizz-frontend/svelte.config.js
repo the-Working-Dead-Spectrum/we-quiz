@@ -1,14 +1,14 @@
-// Node server output (`node build`), deployed as a Render Web Service.
-import adapter from '@sveltejs/adapter-node';
+// Vercel output (`.vercel/output`): static assets on the CDN + a serverless
+// function serving the SPA shell (`ssr = false` in src/routes/+layout.ts).
+// The backend stays cross-origin: see PUBLIC_BACKEND_URL in .env.example.
+import adapter from '@sveltejs/adapter-vercel';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
   preprocess: vitePreprocess(),
   kit: {
-    adapter: adapter({
-      out: 'build'
-    }),
+    adapter: adapter(),
     alias: {
       $lib: 'src/lib',
       '$lib/*': 'src/lib/*',
